@@ -175,13 +175,14 @@
   <div class="search-wrap">
     <div class="search-box">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
-      <input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="번호 또는 상품명으로 검색 (예: 14, 스팀다리미)" aria-label="번호 또는 상품명 검색">
+      <input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="번호나 상품명으로 검색 (예: 14)" aria-label="번호 또는 상품명 검색">
       <button class="clear" id="clear" type="button" aria-label="검색어 지우기">×</button>
     </div>
     <p class="count" id="count" aria-live="polite"></p>
   </div>
 
   <ul class="list" id="list">
+    <!-- 새 번호는 가장 위(목록 첫 항목)에 추가하고, data-num·data-name·상품명·링크를 함께 고친다 -->
     <li class="item" data-num="16" data-name="신지모루 맥세이프 송풍구 거치대">
       <div class="num">16번<span>NUMBER</span></div>
       <div class="meta">
