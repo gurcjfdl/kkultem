@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>생활꿀템 연구소 | 번호별 링크 모음</title>
+<meta name="description" content="생활꿀템 연구소 유튜브 영상에서 소개한 제품을 번호별로 모아둔 페이지입니다. 번호나 상품명으로 찾아 쿠팡에서 바로 확인하세요.">
+<meta name="theme-color" content="#f59e0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%A1%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#fdfaf5;
+    --card:#ffffff;
+    --ink:#1f2328;
+    --ink-soft:#5b6570;
+    --line:#ece5d9;
+    --accent:#f59e0b;
+    --accent-deep:#b45309;
+    --accent-soft:#fff4e0;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(120% 60% at 50% 0%, #fff8ea 0%, rgba(255,248,234,0) 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",Roboto,"Segoe UI",sans-serif;
+    line-height:1.5;
+    -webkit-text-size-adjust:100%;
+    padding:0 16px calc(28px + env(safe-area-inset-bottom));
+  }
+  .wrap{max-width:560px;margin:0 auto}
+  header{padding:32px 0 18px;text-align:center}
+  h1{
+    margin:0 0 8px;
+    font-size:1.5rem;
+    letter-spacing:-.02em;
+    line-height:1.3;
+  }
+  .intro{
+    margin:0 auto;
+    max-width:26em;
+    color:var(--ink-soft);
+    font-size:.94rem;
+    word-break:keep-all;
+  }
+  .search-wrap{position:sticky;top:0;z-index:10;padding:12px 0 10px;background:linear-gradient(to bottom,var(--bg) 72%,rgba(253,250,245,0))}
+  .search-box{position:relative}
+  .search-box svg{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:18px;height:18px;stroke:var(--ink-soft);fill:none;stroke-width:2;stroke-linecap:round}
+  #q{
+    width:100%;
+    padding:14px 44px 14px 43px;
+    font-size:16px;
+    font-family:inherit;
+    color:var(--ink);
+    background:var(--card);
+    border:1.5px solid var(--line);
+    border-radius:999px;
+    outline:none;
+    box-shadow:0 2px 8px rgba(120,95,50,.06);
+    transition:border-color .15s ease, box-shadow .15s ease;
+    appearance:none;
+  }
+  #q::placeholder{color:#9aa3ad}
+  #q:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(245,158,11,.14)}
+  .clear{
+    position:absolute;right:8px;top:50%;transform:translateY(-50%);
+    display:none;align-items:center;justify-content:center;
+    width:30px;height:30px;border:0;border-radius:50%;
+    background:var(--accent-soft);color:var(--accent-deep);
+    font-size:16px;line-height:1;cursor:pointer;
+  }
+  .clear.show{display:flex}
+  .count{margin:2px 2px 0;font-size:.8rem;color:var(--ink-soft);text-align:right;min-height:1.2em}
+  .disclosure{
+    margin:0 0 14px;
+    padding:11px 13px;
+    border:1px dashed #e6d6b8;
+    border-radius:12px;
+    background:#fffdf7;
+    color:#7a6a52;
+    font-size:.74rem;
+    line-height:1.55;
+    word-break:keep-all;
+  }
+  ul.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .item{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    box-shadow:0 1px 2px rgba(60,50,30,.04);
+  }
+  .item[hidden]{display:none}
+  .num{
+    flex:0 0 auto;
+    min-width:56px;
+    padding:8px 6px;
+    border-radius:12px;
+    background:var(--accent-soft);
+    color:var(--accent-deep);
+    text-align:center;
+    font-weight:800;
+    font-size:.92rem;
+    letter-spacing:-.01em;
+    line-height:1.15;
+  }
+  .num span{display:block;font-size:.62rem;font-weight:600;letter-spacing:.02em;color:#b08542}
+  .meta{flex:1 1 auto;min-width:0}
+  .name{
+    margin:0 0 8px;
+    font-size:.97rem;
+    font-weight:700;
+    line-height:1.38;
+    letter-spacing:-.01em;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+  }
+  .go{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    padding:8px 13px;
+    border-radius:999px;
+    background:var(--accent);
+    color:#fff;
+    font-size:.82rem;
+    font-weight:700;
+    text-decoration:none;
+    white-space:nowrap;
+  }
+  .go:active{background:#d98706}
+  .empty{
+    display:none;
+    margin:26px 0;
+    padding:26px 16px;
+    text-align:center;
+    color:var(--ink-soft);
+    background:#fffdf8;
+    border:1px dashed #e6d6b8;
+    border-radius:var(--radius);
+    font-size:.9rem;
+    word-break:keep-all;
+  }
+  .empty.show{display:block}
+  .empty strong{display:block;color:var(--ink);margin-bottom:4px;font-size:.98rem}
+  footer{margin-top:26px;text-align:center;color:var(--ink-soft);font-size:.78rem;line-height:1.6}
+  footer .disclosure{margin-bottom:16px;font-size:.72rem}
+  footer a{color:var(--accent-deep);font-weight:700;text-decoration:none}
+  footer a:hover{text-decoration:underline}
+  .foot-links{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+  .copyright{font-size:.72rem;color:#a89c88}
+  @media (min-width:480px){
+    h1{font-size:1.72rem}
+    .item{padding:16px}
+    .name{font-size:1rem}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>💡 생활꿀템 연구소</h1>
+    <p class="intro">자취·살림에 바로 써먹는 꿀템, 영상에서 소개한 번호 그대로 모아뒀습니다.</p>
+  </header>
+
+  <p class="disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+
+  <div class="search-wrap">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+      <input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="번호 또는 상품명으로 검색 (예: 14, 스팀다리미)" aria-label="번호 또는 상품명 검색">
+      <button class="clear" id="clear" type="button" aria-label="검색어 지우기">×</button>
+    </div>
+    <p class="count" id="count" aria-live="polite"></p>
+  </div>
+
+  <ul class="list" id="list">
+    <li class="item" data-num="16" data-name="신지모루 맥세이프 송풍구 거치대">
+      <div class="num">16번<span>NUMBER</span></div>
+      <div class="meta">
+        <p class="name">신지모루 맥세이프 송풍구 거치대</p>
+        <a class="go" href="https://link.coupang.com/a/jlgHwEdjRR" target="_blank" rel="noopener noreferrer">쿠팡에서 보기 →</a>
+      </div>
+    </li>
+    <li class="item" data-num="15" data-name="코멧 홈 양면 극세사 차렵이불">
+      <div class="num">15번<span>NUMBER</span></div>
+      <div class="meta">
+        <p class="name">코멧 홈 양면 극세사 차렵이불</p>
+        <a class="go" href="https://link.coupang.com/a/jlgFXras1Y" target="_blank" rel="noopener noreferrer">쿠팡에서 보기 →</a>
+      </div>
+    </li>
+    <li class="item" data-num="14" data-name="쿠잉전자 핸디형 스팀다리미 1500W">
+      <div class="num">14번<span>NUMBER</span></div>
+      <div class="meta">
+        <p class="name">쿠잉전자 핸디형 스팀다리미 1500W</p>
+        <a class="go" href="https://link.coupang.com/a/jlgEhBPndk" target="_blank" rel="noopener noreferrer">쿠팡에서 보기 →</a>
+      </div>
+    </li>
+    <li class="item" data-num="13" data-name="VERVEO 무선 타이어 공기압 주입기 6000mAh">
+      <div class="num">13번<span>NUMBER</span></div>
+      <div class="meta">
+        <p class="name">VERVEO 무선 타이어 공기압 주입기 6000mAh</p>
+        <a class="go" href="https://link.coupang.com/a/jlgCdyIeui" target="_blank" rel="noopener noreferrer">쿠팡에서 보기 →</a>
+      </div>
+    </li>
+    <li class="item" data-num="5" data-name="히즈엔 무선 충전식 동작 감지 센서등">
+      <div class="num">5번<span>NUMBER</span></div>
+      <div class="meta">
+        <p class="name">히즈엔 무선 충전식 동작 감지 센서등</p>
+        <a class="go" href="https://link.coupang.com/a/jkxJTPzlka" target="_blank" rel="noopener noreferrer">쿠팡에서 보기 →</a>
+      </div>
+    </li>
+    <li class="item" data-num="4" data-name="다룸 스마트 자동센서 쓰레기통 날개형">
+      <div class="num">4번<span>NUMBER</span></div>
+      <div class="meta">
+        <p class="name">다룸 스마트 자동센서 쓰레기통 날개형</p>
+        <a class="go" href="https://link.coupang.com/a/jkrrssmZqu" target="_blank" rel="noopener noreferrer">쿠팡에서 보기 →</a>
+      </div>
+    </li>
+  </ul>
+
+  <div class="empty" id="empty">
+    <strong>찾는 번호가 없습니다</strong>
+    번호나 상품명을 다시 확인해 주세요. 새 번호는 영상이 올라올 때마다 이 페이지에 추가됩니다.
+  </div>
+
+  <footer>
+    <p class="disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+    <div class="foot-links">
+      <a href="https://www.youtube.com/@kkultemlab-k5m" target="_blank" rel="noopener noreferrer">유튜브 채널 보기</a>
+    </div>
+    <p class="copyright">© 생활꿀템 연구소</p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var q = document.getElementById('q');
+  var clearBtn = document.getElementById('clear');
+  var items = Array.prototype.slice.call(document.querySelectorAll('.item'));
+  var empty = document.getElementById('empty');
+  var count = document.getElementById('count');
+
+  function norm(s) {
+    return (s || '').toLowerCase().replace(/\s+/g, '');
+  }
+
+  function filter() {
+    var raw = q.value;
+    var key = norm(raw);
+    var digits = raw.replace(/[^0-9]/g, '');
+    var shown = 0;
+
+    items.forEach(function (el) {
+      var num = el.getAttribute('data-num');
+      var name = norm(el.getAttribute('data-name'));
+      var match = true;
+      if (key) {
+        match = name.indexOf(key) !== -1;
+        if (!match && digits) {
+          match = num.indexOf(digits) !== -1;
+        }
+      }
+      el.hidden = !match;
+      if (match) shown++;
+    });
+
+    empty.classList.toggle('show', shown === 0);
+    clearBtn.classList.toggle('show', raw.length > 0);
+    if (!key) {
+      count.textContent = '전체 ' + items.length + '개';
+    } else if (shown === 0) {
+      count.textContent = '';
+    } else {
+      count.textContent = shown + '개 찾음';
+    }
+  }
+
+  q.addEventListener('input', filter);
+  q.addEventListener('search', filter);
+  clearBtn.addEventListener('click', function () {
+    q.value = '';
+    filter();
+    q.focus();
+  });
+
+  filter();
+})();
+</script>
+</body>
+</html>
