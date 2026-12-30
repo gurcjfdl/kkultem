@@ -637,11 +637,11 @@
 
   var PROVIDER_LABELS = { gemini: 'Gemini', openai: 'OpenAI', anthropic: 'Claude' };
   var PROVIDER_MODELS = {
-    gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
+    gemini: ['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-pro'],
     openai: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1'],
     anthropic: ['claude-3-5-sonnet-latest', 'claude-sonnet-4-5', 'claude-3-5-haiku-latest']
   };
-  var PROVIDER_DEFAULT_MODEL = { gemini: 'gemini-2.5-flash', openai: 'gpt-4o-mini', anthropic: 'claude-3-5-sonnet-latest' };
+  var PROVIDER_DEFAULT_MODEL = { gemini: 'gemini-2.5-flash-lite', openai: 'gpt-4o-mini', anthropic: 'claude-3-5-sonnet-latest' };
   var PROVIDER_KEY_HINTS = {
     gemini: 'Google AI Studio(aistudio.google.com/apikey)에서 무료 API 키를 만들 수 있습니다. 무료 한도 안에서 0원으로 시작하는 걸 추천합니다.',
     openai: 'OpenAI Platform(platform.openai.com/api-keys)에서 발급한 키를 넣으세요. 사용한 만큼 요금이 부과됩니다.',
@@ -748,11 +748,11 @@
   };
 
   var DEFAULT_MEMBERS = [
-    { id: 'law', emoji: '⚖️', name: '법령·요건 검토관', mention: '법령', provider: 'gemini', model: 'gemini-2.5-flash', enabled: true, prompt: PROMPTS.law },
-    { id: 'blog', emoji: '✍️', name: '블로그 에디터', mention: '블로그', provider: 'gemini', model: 'gemini-2.5-flash', enabled: true, prompt: PROMPTS.blog },
-    { id: 'sms', emoji: '💬', name: '고객 답변·문자', mention: '문자', provider: 'gemini', model: 'gemini-2.5-flash', enabled: true, prompt: PROMPTS.sms },
-    { id: 'check', emoji: '🕵️', name: '팩트체크·반론', mention: '검토', provider: 'gemini', model: 'gemini-2.5-flash', enabled: true, prompt: PROMPTS.check },
-    { id: 'lead', emoji: '📋', name: '총괄 팀장', mention: '팀장', provider: 'gemini', model: 'gemini-2.5-flash', enabled: true, prompt: PROMPTS.lead }
+    { id: 'law', emoji: '⚖️', name: '법령·요건 검토관', mention: '법령', provider: 'gemini', model: 'gemini-2.5-flash-lite', enabled: true, prompt: PROMPTS.law },
+    { id: 'blog', emoji: '✍️', name: '블로그 에디터', mention: '블로그', provider: 'gemini', model: 'gemini-2.5-flash-lite', enabled: true, prompt: PROMPTS.blog },
+    { id: 'sms', emoji: '💬', name: '고객 답변·문자', mention: '문자', provider: 'gemini', model: 'gemini-2.5-flash-lite', enabled: true, prompt: PROMPTS.sms },
+    { id: 'check', emoji: '🕵️', name: '팩트체크·반론', mention: '검토', provider: 'gemini', model: 'gemini-2.5-flash-lite', enabled: true, prompt: PROMPTS.check },
+    { id: 'lead', emoji: '📋', name: '총괄 팀장', mention: '팀장', provider: 'gemini', model: 'gemini-2.5-flash-lite', enabled: true, prompt: PROMPTS.lead }
   ];
 
   /* ============================================================
