@@ -412,6 +412,7 @@
     var issues = traceIssueCount(null);
     return '<div class="side-sec side-nav">' +
       '<button class="side-nav-item' + (ui.route === 'tools' ? ' on' : '') + '" data-action="open-tools">' + ic('tools', 14) + '<span>실무 도구함</span><span class="cnt">' + (window.DOCV_TOOLS ? window.DOCV_TOOLS.toolCount() : 0) + '</span></button>' +
+      '<a class="side-nav-item side-nav-ext" href="https://happyadmin-intake.pages.dev" target="_blank" rel="noopener" title="서명·서류 접수함 (새 창)"><span class="side-nav-emoji" aria-hidden="true">✍️</span><span>서명·서류 접수함</span><span class="cnt" aria-hidden="true">↗</span></a>' +
       '<button class="side-nav-item' + (ui.route === 'trace' ? ' on' : '') + '" data-action="open-trace">' + ic('link', 14) + '<span>ID 추적 현황</span>' + (issues ? '<span class="cnt warn">' + issues + '</span>' : '<span class="cnt">0</span>') + '</button>' +
       '<button class="side-nav-item' + (ui.route === 'archive' ? ' on' : '') + '" data-action="open-archive">' + ic('book', 14) + '<span>보관함</span><span class="cnt">' + arch + '</span></button>' +
       '</div>';
