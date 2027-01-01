@@ -90,7 +90,9 @@
     printer: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v6H7z"/>',
     check: '<polyline points="5 12.5 10 17.5 19 7"/>',
     upload: '<path d="M12 16V5"/><polyline points="7 10 12 5 17 10"/><path d="M5 19h14"/>',
-    book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M4 17.5A1.5 1.5 0 0 1 5.5 16H19"/>'
+    book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H19v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M4 17.5A1.5 1.5 0 0 1 5.5 16H19"/>',
+    tools: '<path d="M14.7 6.3a3.6 3.6 0 0 0 4.9 4.9l-8.6 8.6a2.3 2.3 0 0 1-3.3-3.3z"/><path d="M14.7 6.3l1.7-1.7 3.3 3.3-1.7 1.7"/>',
+    shield: '<path d="M12 3l7 2.6v5.6c0 4.2-2.7 7.8-7 9.8-4.3-2-7-5.6-7-9.8V5.6z"/><polyline points="8.6 12 11 14.4 15.6 9.6"/>'
   };
   function ic(name, size) {
     var s = size || 16;
@@ -165,6 +167,7 @@
       html: typeof d.html === 'string' ? sanitizeEditable(d.html) : '',
       history: Array.isArray(d.history) ? d.history.filter(function (h) { return h && typeof h.html === 'string'; }).map(function (h) { return { ts: +h.ts || Date.now(), title: String(h.title || ''), html: sanitizeEditable(h.html), label: String(h.label || '') }; }) : [],
       linked: Array.isArray(d.linked) ? d.linked.filter(function (x) { return typeof x === 'string'; }) : [],
+      printStamp: (d.printStamp && typeof d.printStamp === 'object' && d.printStamp.stampId) ? { stampId: String(d.printStamp.stampId), pos: String(d.printStamp.pos || 'tr') } : null,
       lastSnapshotAt: +d.lastSnapshotAt || 0
     };
   }
@@ -201,7 +204,9 @@
     sidebarOpen: false,
     tplSet: state.ui.tplSet === 'it' ? 'it' : 'admin',
     showFlow: false,
-    traceScope: null
+    traceScope: null,
+    toolId: null,
+    toolArg: null
   };
 
   var saveTimer = null;
@@ -338,6 +343,7 @@
     var parts = h.split('/').filter(Boolean);
     if (parts[0] === 'trace') return { route: 'trace' };
     if (parts[0] === 'archive') return { route: 'archive' };
+    if (parts[0] === 'tools') return { route: 'tools', toolId: parts[1] || null, toolArg: parts[2] || null };
     if (parts[0] === 't' && TPL[parts[1]]) {
       return { route: 'template', templateId: parts[1], tab: (parts[2] === 'new' || parts[2] === 'preview') ? parts[2] : 'list' };
     }
@@ -361,6 +367,7 @@
     }
     else if (r.route === 'trace') { /* 추적 현황 */ }
     else if (r.route === 'archive') { /* 보관함 */ }
+    else if (r.route === 'tools') { ui.toolId = r.toolId || null; ui.toolArg = r.toolArg || null; }
     else { ui.templateId = null; }
     ui.sidebarOpen = false;
     formState = null;
@@ -404,6 +411,7 @@
     var arch = archivedCases().length;
     var issues = traceIssueCount(null);
     return '<div class="side-sec side-nav">' +
+      '<button class="side-nav-item' + (ui.route === 'tools' ? ' on' : '') + '" data-action="open-tools">' + ic('tools', 14) + '<span>실무 도구함</span><span class="cnt">' + (window.DOCV_TOOLS ? window.DOCV_TOOLS.toolCount() : 0) + '</span></button>' +
       '<button class="side-nav-item' + (ui.route === 'trace' ? ' on' : '') + '" data-action="open-trace">' + ic('link', 14) + '<span>ID 추적 현황</span>' + (issues ? '<span class="cnt warn">' + issues + '</span>' : '<span class="cnt">0</span>') + '</button>' +
       '<button class="side-nav-item' + (ui.route === 'archive' ? ' on' : '') + '" data-action="open-archive">' + ic('book', 14) + '<span>보관함</span><span class="cnt">' + arch + '</span></button>' +
       '</div>';
@@ -575,11 +583,12 @@
           '<div class="crumb-line"><span class="crumb-part">양식</span><span class="crumb-sep">›</span><span class="crumb-part">' + esc(st ? st.name : '') + '</span><span class="crumb-sep">›</span><span class="crumb-strong">' + esc(t.name) + '</span></div>' +
         '</div><div class="topbar-right"></div>';
     } else {
-      var crumb = ui.route === 'trace' ? 'ID 추적 현황' : (ui.route === 'archive' ? '보관함' : '행복행정사 문서고');
+      var crumb = ui.route === 'trace' ? 'ID 추적 현황' : (ui.route === 'archive' ? '보관함' : (ui.route === 'tools' ? '실무 도구함' : '행복행정사 문서고'));
+      var toolCrumb = (ui.route === 'tools' && ui.toolId && window.DOCV_TOOLS) ? window.DOCV_TOOLS.toolTitle(ui.toolId) : '';
       host.innerHTML =
         '<div class="topbar-left">' +
           '<button class="btn icon quiet only-mobile" data-action="toggle-sidebar" aria-label="목록 열기">' + ic('menu', 18) + '</button>' +
-          '<div class="crumb-line"><span class="crumb-strong">' + esc(crumb) + '</span></div>' +
+          '<div class="crumb-line"><span class="crumb-part">' + esc(crumb) + '</span>' + (toolCrumb ? '<span class="crumb-sep">›</span><span class="crumb-strong">' + esc(toolCrumb) + '</span>' : '') + '</div>' +
         '</div><div class="topbar-right"></div>';
     }
   }
@@ -594,6 +603,12 @@
     else if (ui.route === 'doc' && activeDoc()) host.innerHTML = docHTML();
     else if (ui.route === 'trace') host.innerHTML = traceHTML();
     else if (ui.route === 'archive') host.innerHTML = archiveHTML();
+    else if (ui.route === 'tools') {
+      host.innerHTML = '<div class="page tx-page" id="tools-page"></div>';
+      var tp = $('tools-page');
+      if (window.DOCV_TOOLS && tp) window.DOCV_TOOLS.mount(tp);
+      else if (tp) tp.innerHTML = '<p class="tx-p">도구함을 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.</p>';
+    }
     else host.innerHTML = homeHTML();
   }
 
@@ -616,6 +631,7 @@
         '</button>' +
         '<div class="doc-act">' +
           '<button class="star' + (d.fav ? ' on' : '') + '" data-action="toggle-fav-doc" data-id="' + escAttr(d.id) + '" aria-label="즐겨찾기" aria-pressed="' + !!d.fav + '" title="즐겨찾기">' + ic('star', 15) + '</button>' +
+          '<button class="btn icon sm quiet" data-action="tool-dup-today" data-id="' + escAttr(d.id) + '" aria-label="복제(날짜만 오늘로)" title="복제(날짜만 오늘로)">' + ic('copy', 15) + '</button>' +
           '<button class="btn icon sm quiet" data-action="delete-doc" data-id="' + escAttr(d.id) + '" aria-label="문서 지우기" title="문서 지우기">' + ic('trash', 15) + '</button>' +
         '</div>' +
       '</div>';
@@ -1062,6 +1078,14 @@
           '</div>' +
           '<p class="insp-note">' + (doc.useOffice ? '서명과 끝부분에 기본 사무소 정보가 들어가 있습니다. 다른 명의로 낼 문서면 「사무소 정보 빼기」를 누르세요.' : '사무소 정보를 뺀 상태입니다. 「사무소 정보 넣기」를 누르면 빈 사무소 칸이 기본 정보로 채워집니다.') + '</p>' +
           '<p class="insp-note">지면에서 절 제목(h2·h3·h4)과 표 머리글(th)·라벨 칸을 눌러 바로 고칠 수 있습니다. 양식 원본은 그대로 남고 이 문서에만 반영됩니다.</p>' +
+        '</div>' +
+        '<div class="insp-sec"><h3><span>거래처 · 도장 · 점검</span></h3>' +
+          '<div class="insp-row"><button class="btn sm" data-action="tool-clients-doc" title="저장해 둔 거래처로 빈칸을 채웁니다">' + ic('folder', 13) + ' 거래처 불러오기</button>' +
+          '<button class="btn sm" data-action="tool-stamp-doc" title="문서의 (인) 자리에 저장한 도장·서명을 넣습니다">' + ic('edit', 13) + ' (인) 도장·서명</button></div>' +
+          '<div class="insp-row"><button class="btn sm' + ((doc.printStamp) ? ' accent-soft' : '') + '" data-action="tool-stamp-doc" title="모든 쪽 간인 도장">' + (doc.printStamp ? '간인 도장 켜짐' : '모든 쪽 도장') + '</button>' +
+          '<button class="btn sm" data-action="tool-check-doc" title="보내기 전에 빈칸·개인정보·날짜·금액을 점검합니다">' + ic('shield', 13) + ' 보내기 전 점검</button></div>' +
+          '<div class="insp-row"><button class="btn sm" data-action="tool-dup-today" title="문서 안의 날짜를 오늘 기준으로 옮겨 복제합니다">' + ic('copy', 13) + ' 복제(날짜만 오늘로)</button>' +
+          '<button class="btn sm" data-action="tool-table-xlsx" title="이 문서의 표를 엑셀(.xlsx)로 내려받습니다">' + ic('download', 13) + ' 표 → 엑셀</button></div>' +
         '</div>' +
         '<div class="insp-sec"><h3><span>ID 연결</span></h3>' + idsHTML(doc) + '</div>' +
         '<div class="insp-sec"><h3><span>자동 저장 이력</span><button class="btn sm quiet" data-action="snapshot-now" title="지금 내용을 이력에 남깁니다">' + ic('clock', 13) + ' 지금 남기기</button></h3>' + historyHTML(doc) + '</div>' +
@@ -1530,7 +1554,9 @@
 
   /* ───────────────────────── 백업과 복원 ───────────────────────── */
   function backupPayload() {
-    return { app: APP_ID, version: STATE_VERSION, exportedAt: Date.now(), settings: state.settings, cases: state.cases, docs: state.docs, favTemplates: state.favTemplates, customTemplates: state.customTemplates };
+    var p = { app: APP_ID, version: STATE_VERSION, exportedAt: Date.now(), settings: state.settings, cases: state.cases, docs: state.docs, favTemplates: state.favTemplates, customTemplates: state.customTemplates };
+    if (window.DOCV_TOOLS && window.DOCV_TOOLS.backupExtra) { try { p.extra = window.DOCV_TOOLS.backupExtra(); } catch (e) {} }
+    return p;
   }
   function totalHistoryCount() { return state.docs.reduce(function (a, d) { return a + (d.history ? d.history.length : 0); }, 0); }
   function docsCountLive() { return state.docs.filter(function (d) { return !isDocArchived(d); }).length; }
@@ -1555,6 +1581,7 @@
         state.customTemplates = Array.isArray(payload.customTemplates) ? payload.customTemplates.map(normalizeCustomTemplate).filter(Boolean) : [];
         resetCustomTemplates(state.customTemplates);
         state.favTemplates = state.favTemplates.filter(function (id) { return !!TPL[id]; });
+        if (window.DOCV_TOOLS && window.DOCV_TOOLS.restoreExtra) { try { window.DOCV_TOOLS.restoreExtra(payload.extra || null, true); } catch (e) {} }
         saveTimer = null;
         ui.route = 'home'; ui.docId = null; ui.templateId = null; ui.caseFilter = null; ui.editMode = 'paper'; formState = null;
         try { history.replaceState(null, '', '#/'); } catch (e) { location.hash = '#/'; }
@@ -1585,6 +1612,7 @@
       (payload.favTemplates || []).forEach(function (id) { if (TPL[id] && state.favTemplates.indexOf(id) < 0) state.favTemplates.push(id); });
       var ps = payload.settings || {};
       Object.keys(DEFAULT_SETTINGS).forEach(function (k) { if (!String(state.settings[k] || '').trim() && String(ps[k] || '').trim()) state.settings[k] = ps[k]; });
+      if (window.DOCV_TOOLS && window.DOCV_TOOLS.restoreExtra) { try { window.DOCV_TOOLS.restoreExtra(payload.extra || null, false); } catch (e) {} }
       persist();
       return { added: added, updated: updated };
     } catch (e) {
@@ -1597,7 +1625,7 @@
     openModal({
       title: '백업과 복원',
       body: '<div class="modal-section"><h3>내보내기</h3>' +
-        '<p class="modal-kv">문서 ' + docsCountLive() + '건 · 이력 ' + totalHistoryCount() + '개 · 사건 폴더 ' + state.cases.length + '개 · 내 양식 ' + state.customTemplates.length + '개 · 약 ' + fmtBytes(size) + '</p>' +
+        '<p class="modal-kv">문서 ' + docsCountLive() + '건 · 이력 ' + totalHistoryCount() + '개 · 사건 폴더 ' + state.cases.length + '개 · 내 양식 ' + state.customTemplates.length + '개' + (window.DOCV_TOOLS && window.DOCV_TOOLS.backupSummaryText ? ' · ' + window.DOCV_TOOLS.backupSummaryText() : '') + ' · 약 ' + fmtBytes(size) + '</p>' +
         '<p class="modal-note">전체 문서와 이력, 사무소 정보, 사건 폴더가 JSON 파일 하나에 담깁니다. 비밀번호로 잠기지 않으니 안전한 곳에 보관하세요.</p>' +
         '<button class="btn primary" data-bk-export>' + ic('download', 15) + ' JSON 파일로 내보내기</button></div>' +
         '<div class="modal-section"><h3>복원</h3>' +
@@ -1658,6 +1686,12 @@
     menuEl.innerHTML = '<button data-action="export-hwpx">' + ic('download', 15) + ' 한글(HWPX)로 내려받기</button>' +
       '<button data-action="copy-hwpx">' + ic('copy', 15) + ' 한글(HWPX) 변환 요청 복사</button>' +
       '<button data-action="duplicate-doc">' + ic('copy', 15) + ' 문서 복제</button>' +
+      '<div class="menu-sep"></div>' +
+      '<button data-action="tool-stamp-doc">' + ic('edit', 15) + ' (인) 도장·서명 찍기</button>' +
+      '<button data-action="tool-clients-doc">' + ic('folder', 15) + ' 거래처 불러오기</button>' +
+      '<button data-action="tool-check-doc">' + ic('shield', 15) + ' 보내기 전 점검</button>' +
+      '<button data-action="tool-dup-today">' + ic('clock', 15) + ' 복제(날짜만 오늘로)</button>' +
+      '<button data-action="tool-table-xlsx">' + ic('download', 15) + ' 표 → 엑셀(.xlsx)</button>' +
       '<div class="menu-sep"></div>' +
       '<button class="danger" data-action="delete-doc">' + ic('trash', 15) + ' 문서 지우기</button>';
     wrap.appendChild(menuEl);
@@ -1740,6 +1774,8 @@
         break;
       case 'open-trace': go('#/trace'); break;
       case 'open-archive': go('#/archive'); break;
+      case 'open-tools': go('#/tools'); break;
+      case 'open-tool': go('#/tools/' + el.getAttribute('data-id')); break;
       case 'jump-id': jumpToId(el.getAttribute('data-id'), activeDoc() ? activeDoc().id : null); break;
       case 'copy-id': copyIdValue(el.getAttribute('data-id')); break;
       case 'trace-copy-matrix': copyTraceMatrix(); break;
@@ -1795,7 +1831,9 @@
       case 'delete-case': deleteCaseFlow(el.getAttribute('data-id')); break;
       case 'open-settings': openSettings(); break;
       case 'open-backup': openBackup(); break;
-      default: break;
+      default:
+        if (window.DOCV_TOOLS && window.DOCV_TOOLS.handleAction(action, el, e)) break;
+        break;
     }
   }
 
@@ -2048,6 +2086,13 @@
       num.className = 'page-num';
       num.textContent = (idx + 1) + ' / ' + total;
       wrap.appendChild(num);
+      var pstamp = (window.DOCV_TOOLS && window.DOCV_TOOLS.printStampFor) ? window.DOCV_TOOLS.printStampFor(doc) : null;
+      if (pstamp) {
+        var pimg = document.createElement('img');
+        pimg.className = 'print-stamp ' + (doc.printStamp.pos || 'tr');
+        pimg.src = pstamp; pimg.alt = '';
+        wrap.appendChild(pimg);
+      }
       printRoot.appendChild(wrap);
     });
     if (flowSvg) {
@@ -2068,6 +2113,8 @@
       fnum.className = 'page-num';
       fnum.textContent = total + ' / ' + total;
       fwrap.appendChild(fnum);
+      var fstamp = (window.DOCV_TOOLS && window.DOCV_TOOLS.printStampFor) ? window.DOCV_TOOLS.printStampFor(doc) : null;
+      if (fstamp) { var fimg = document.createElement('img'); fimg.className = 'print-stamp ' + (doc.printStamp.pos || 'tr'); fimg.src = fstamp; fimg.alt = ''; fwrap.appendChild(fimg); }
       printRoot.appendChild(fwrap);
     }
     host.innerHTML = '';
@@ -2276,14 +2323,15 @@
       var data = f.data;
       var crc = crc32(data);
       var local = [];
-      p32(local, 0x04034b50); p16(local, 20); p16(local, 0); p16(local, 0);
+      var flags = /[^\x00-\x7F]/.test(f.name) ? 0x0800 : 0; /* 이름에 한글 등 비ASCII가 있으면 UTF-8 플래그 */
+      p32(local, 0x04034b50); p16(local, 20); p16(local, flags); p16(local, 0);
       p16(local, dosTime); p16(local, dosDate);
       p32(local, crc); p32(local, data.length); p32(local, data.length);
       p16(local, nameBytes.length); p16(local, 0);
       for (var i = 0; i < nameBytes.length; i++) local.push(nameBytes[i]);
       parts.push(new Uint8Array(local), data);
       var cd = [];
-      p32(cd, 0x02014b50); p16(cd, 20); p16(cd, 20); p16(cd, 0); p16(cd, 0);
+      p32(cd, 0x02014b50); p16(cd, 20); p16(cd, 20); p16(cd, flags); p16(cd, 0);
       p16(cd, dosTime); p16(cd, dosDate); p32(cd, crc); p32(cd, data.length); p32(cd, data.length);
       p16(cd, nameBytes.length); p16(cd, 0); p16(cd, 0); p16(cd, 0); p16(cd, 0);
       p32(cd, 0); p32(cd, offset);
@@ -3339,6 +3387,26 @@
     buildTrace: buildTrace,
     buildMatrixText: buildMatrixText,
     extractIdsFromActive: function () { var d = activeDoc(); return d ? extractIdsFromHtml(d.html) : null; }
+  };
+
+  /* ───────────────────────── 실무 도구함(tools.js)에 넘기는 손잡이 ───────────────────────── */
+  window.DOCV_API = {
+    state: function () { return state; },
+    ui: ui,
+    esc: esc, escAttr: escAttr, ic: ic, toast: toast,
+    go: go,
+    uid: uid, clone: clone, pad2: pad2,
+    fmtDash: fmtDash, fmtFull: fmtFull, fmtDot: fmtDot, fmtHM: fmtHM, fmtDateTime: fmtDateTime, fmtBytes: fmtBytes,
+    safeFileName: safeFileName, downloadBlob: downloadBlob, copyText: copyText,
+    makeZip: makeZip, crc32: crc32, readFileText: readFileText,
+    htmlToText: htmlToText, htmlToFlat: htmlToFlat, cellText: cellText,
+    sanitizeEditable: sanitizeEditable, sanitizeForOutput: sanitizeForOutput,
+    getDoc: getDoc, activeDoc: activeDoc, captureActive: captureActive, flushPending: flushPending,
+    saveNow: saveNow, persist: persist, afterEdit: afterEdit,
+    renderAll: renderAll, renderContent: renderContent, renderTopbar: renderTopbar, renderInspector: renderInspector, renderSideDynamic: renderSideDynamic,
+    openModal: openModal, closeModal: closeModal, confirmDialog: confirmDialog, promptDialog: promptDialog,
+    tplOf: function (id) { return TPL[id] || null; },
+    applyTokens: applyTokens
   };
 
   /* ───────────────────────── 시작 ───────────────────────── */
