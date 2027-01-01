@@ -644,7 +644,7 @@
         '<span class="tx-sub" id="tx-ps-nst-state">이름을 넣고 누르면 바로 찍을 도장으로 선택됩니다.</span>' +
       '</div>' +
       '<div class="tx-h" style="margin-top:14px">찍는 크기 <span class="tx-tag">8~60mm · 1mm = 2.83465pt</span></div>' +
-      '<label class="tx-field">찍는 도장 가로 <b id="tx-ps-szv">' + st.sizeMm + '</b>mm <span class="tx-sub" id="tx-ps-szdim">' + (st.img ? '실제 크기 ' + stampDimsText(st.sizeMm, st.imgW, st.imgH) : '도장을 고르면 실제 가로×세로 mm가 표시됩니다') + '</span><input type="range" id="tx-ps-size" min="' + STAMP_MIN_MM + '" max="' + STAMP_MAX_MM + '" step="1" value="' + st.sizeMm + '"></label>' +
+      '<label class="tx-field"><span>찍는 도장 가로 <b id="tx-ps-szv">' + st.sizeMm + '</b>mm <span class="tx-sub" id="tx-ps-szdim">' + (st.img ? '실제 크기 ' + stampDimsText(st.sizeMm, st.imgW, st.imgH) : '도장을 고르면 실제 가로×세로 mm가 표시됩니다') + '</span></span><input type="range" id="tx-ps-size" min="' + STAMP_MIN_MM + '" max="' + STAMP_MAX_MM + '" step="1" value="' + st.sizeMm + '"></label>' +
       '<div class="tx-row top"><span class="tx-sub" id="tx-ps-selstate"></span></div>' +
       '<div class="tx-row top"><button class="btn primary" id="tx-ps-save"' + ((st.doc && st.placed.length) ? '' : ' disabled') + '>' + ic('download', 14) + ' 새 PDF로 저장</button>' +
       '<button class="btn sm" id="tx-ps-undo"' + (st.placed.length ? '' : ' disabled') + '>마지막 찍기 취소</button><button class="btn sm" id="tx-ps-delsel" disabled>선택한 도장 지우기</button><button class="btn sm" id="tx-ps-clear"' + (st.placed.length ? '' : ' disabled') + '>전체 지우기</button>' +
