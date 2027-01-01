@@ -3402,6 +3402,7 @@
     htmlToText: htmlToText, htmlToFlat: htmlToFlat, cellText: cellText,
     sanitizeEditable: sanitizeEditable, sanitizeForOutput: sanitizeForOutput,
     getDoc: getDoc, activeDoc: activeDoc, captureActive: captureActive, flushPending: flushPending,
+    normalizeDoc: normalizeDoc,
     saveNow: saveNow, persist: persist, afterEdit: afterEdit,
     renderAll: renderAll, renderContent: renderContent, renderTopbar: renderTopbar, renderInspector: renderInspector, renderSideDynamic: renderSideDynamic,
     openModal: openModal, closeModal: closeModal, confirmDialog: confirmDialog, promptDialog: promptDialog,

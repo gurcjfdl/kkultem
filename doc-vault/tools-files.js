@@ -450,9 +450,148 @@
 
   T.registerTool({
     id: 'viewer', ord: 9, name: '받은 파일 바로 열기', icon: 'eye', tag: '.hwpx .docx .xlsx .csv .eml .pdf 미리보기',
-    desc: '광고나 설치 없이 한글(.hwpx)·워드(.docx)·엑셀(.xlsx)·CSV·메일(.eml)·PDF를 브라우저에서 바로 열어 글자와 표를 확인합니다. 파일은 이 브라우저 밖으로 나가지 않습니다.',
+    desc: '광고나 설치 없이 한글(.hwpx)·워드(.docx)·엑셀(.xlsx)·CSV·메일(.eml)·PDF를 브라우저에서 바로 열어 글자와 표를 확인합니다. 연 본문·표는 A4로 인쇄해 PDF로 저장하거나 내 문서로 불러와 이어서 고칠 수 있습니다.',
     mount: mountViewerTool
   });
+
+  /* 지금 연 파일 → PDF로 저장(인쇄) · 내 문서로 불러오기 */
+  var vwCur = null;   /* { name, kind, build: function() → { title, html } | null } */
+  var vwEls = null;   /* { acts, kind } */
+  function vwSync() {
+    if (!vwEls || !vwEls.acts) return;
+    var ok = !!(vwCur && typeof vwCur.build === 'function');
+    vwEls.acts.hidden = !ok;
+    if (ok && vwEls.kind) vwEls.kind.textContent = vwCur.kind || '';
+  }
+  function viewerSetCur(f, kind, build) {
+    vwCur = { name: f.name, kind: kind || '파일', build: build || null };
+    vwSync();
+  }
+  function viewerClear() { vwCur = null; vwSync(); }
+
+  function blocksToDocHtml(blocks) {
+    var h = '';
+    blocks.forEach(function (b) {
+      if (b.type === 'p') {
+        var t = b.text.replace(/\u00a0/g, ' ').replace(/\s+$/, '');
+        if (!t.trim()) return;
+        h += '<p>' + t.split(/\n/).map(function (s) { return esc(s); }).join('<br>') + '</p>';
+      } else if (b.type === 'table' && b.rows && b.rows.length) {
+        h += '<table>';
+        b.rows.forEach(function (r, ri) {
+          var tag = ri === 0 ? 'th' : 'td';
+          var cells = r.map(function (c) { return '<' + tag + '>' + esc(c).replace(/\n/g, '<br>') + '</' + tag + '>'; }).join('');
+          if (ri === 0) h += '<thead><tr>' + cells + '</tr></thead><tbody>';
+          else h += '<tr>' + cells + '</tr>';
+        });
+        h += '</tbody></table>';
+      }
+    });
+    return h || '<p></p>';
+  }
+
+  function aoaToDocHtml(aoa, maxRows, maxCols) {
+    var rows = (aoa || []).slice(0, maxRows || 500), cols = 0;
+    rows.forEach(function (r) { if (r && r.length > cols) cols = r.length; });
+    cols = Math.min(cols, maxCols || 60);
+    if (!rows.length || !cols) return '<p></p>';
+    rows = rows.filter(function (r) {
+      for (var i = 0; i < cols; i++) if (r && r[i] != null && String(r[i]).trim() !== '') return true;
+      return false;
+    });
+    if (!rows.length) return '<p></p>';
+    var h = '<table>';
+    rows.forEach(function (r, ri) {
+      var tag = ri === 0 ? 'th' : 'td', cells = '';
+      for (var ci = 0; ci < cols; ci++) {
+        var v = r && r[ci] != null ? String(r[ci]) : '';
+        cells += '<' + tag + '>' + esc(v).replace(/\n/g, '<br>') + '</' + tag + '>';
+      }
+      if (ri === 0) h += '<thead><tr>' + cells + '</tr></thead><tbody>';
+      else h += '<tr>' + cells + '</tr>';
+    });
+    return h + '</tbody></table>';
+  }
+
+  function textToDocHtml(txt) {
+    var t = String(txt || '').replace(/\r\n?/g, '\n');
+    var blocks = t.split(/\n{2,}/), h = '';
+    blocks.forEach(function (b) {
+      var lines = b.split('\n').map(function (s) { return s.replace(/\s+$/, ''); });
+      while (lines.length && !lines[0].trim()) lines.shift();
+      while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+      if (!lines.length) return;
+      h += '<p>' + lines.map(function (s) { return esc(s); }).join('<br>') + '</p>';
+    });
+    return h || '<p></p>';
+  }
+
+  var VW_PRINT_CSS = '@page{size:A4;margin:18mm 17mm 20mm}' +
+    'html,body{margin:0;padding:0;background:#fff;color:#1c1c1c}' +
+    'body{font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:10.5pt;line-height:1.7}' +
+    'p{margin:0 0 2.2mm;word-break:break-word}' +
+    'table{border-collapse:collapse;width:100%;margin:2mm 0 4mm;font-size:9.6pt;line-height:1.55}' +
+    'th,td{border:1px solid #999;padding:1.6mm 2mm;vertical-align:top;text-align:left;overflow-wrap:anywhere}' +
+    'thead th{background:#f1f0ec;font-weight:700;text-align:center}' +
+    'tr{break-inside:avoid;page-break-inside:avoid}' +
+    'h1.doc-title{font-size:20pt;text-align:center;margin:0 0 4mm}' +
+    'h2.sec{font-size:12.5pt;border-bottom:1px solid #bbb;padding-bottom:2mm;margin:6mm 0 2mm}' +
+    'h3.sub{font-size:11.5pt;margin:4mm 0 1.5mm}' +
+    'img{max-width:100%}';
+
+  function viewerBuild() {
+    if (!vwCur || typeof vwCur.build !== 'function') return null;
+    try { return vwCur.build(); } catch (e) { return null; }
+  }
+
+  function viewerPrint() {
+    var out = viewerBuild(); if (!out) return;
+    var title = out.title || F.baseName(vwCur.name) || '받은 파일';
+    T._lastPrint = { title: title, html: out.html };
+    var old = document.getElementById('tx-vw-printframe');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var ifr = document.createElement('iframe');
+    ifr.id = 'tx-vw-printframe';
+    ifr.setAttribute('aria-hidden', 'true'); ifr.setAttribute('title', '인쇄 미리보기');
+    ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none';
+    document.body.appendChild(ifr);
+    var wdoc = ifr.contentWindow.document;
+    wdoc.open();
+    wdoc.write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + VW_PRINT_CSS + '</style></head><body>' + out.html + '</body></html>');
+    wdoc.close();
+    var fired = false;
+    function fire() {
+      if (fired) return; fired = true;
+      try { ifr.contentWindow.focus(); ifr.contentWindow.print(); }
+      catch (e) { toast('인쇄 창을 열지 못했습니다. 브라우저 인쇄(Ctrl+P)를 이용해 주세요.', 'warn'); }
+      window.setTimeout(function () { if (ifr.parentNode) ifr.parentNode.removeChild(ifr); }, 60000);
+    }
+    window.setTimeout(fire, 150);
+    toast('인쇄 창에서 대상을 「PDF로 저장」으로 고르세요.');
+  }
+
+  function viewerImportDoc() {
+    var out = viewerBuild(); if (!out) return;
+    var html = A().sanitizeEditable(out.html);
+    if (!html || !A().htmlToText(html)) { toast('불러올 본문이 없습니다.', 'warn'); return; }
+    var title = String(out.title || F.baseName(vwCur.name) || '받은 파일').slice(0, 80);
+    var now = Date.now();
+    var doc = {
+      id: uid('d'), templateId: null, title: title, caseId: null, fav: false, createdAt: now, updatedAt: now,
+      useOffice: false, html: html, linked: [], printStamp: null,
+      history: [{ ts: now, title: title, html: html, label: '받은 파일에서 불러옴' }], lastSnapshotAt: now
+    };
+    if (A().normalizeDoc) doc = A().normalizeDoc(doc);
+    var docs = A().state().docs;
+    docs.unshift(doc);
+    if (A().persist() === false) {
+      var i = docs.indexOf(doc); if (i >= 0) docs.splice(i, 1);
+      toast('브라우저 저장 공간이 부족해 내 문서로 불러오지 못했습니다.', 'warn');
+      return;
+    }
+    toast('「' + title + '」을(를) 내 문서에 만들었습니다. 이제 편집기에서 고치고 도장을 찍으세요.');
+    A().go('#/d/' + doc.id);
+  }
 
   function localOf(el) { return el.localName || String(el.nodeName || '').split(':').pop(); }
   function kidsBy(node, name) { var out = []; if (!node) return out; for (var i = 0; i < node.childNodes.length; i++) { var c = node.childNodes[i]; if (c.nodeType === 1 && localOf(c) === name) out.push(c); } return out; }
@@ -576,12 +715,27 @@
   }
 
   function mountViewerTool(body) {
+    vwCur = null; vwEls = null;
     body.innerHTML = '<div class="card">' +
       '<div class="tx-row"><input type="file" id="tx-vw-file" accept=".hwpx,.docx,.xlsx,.xls,.csv,.eml,.pdf,.txt,.md" class="tx-hidden-file"><button class="btn primary" id="tx-vw-pick">' + ic('upload', 14) + ' 파일 고르기</button>' +
       '<span class="tx-sub">.hwpx · .docx · .xlsx/.xls · .csv · .eml · .pdf · .txt · .md — 광고·설치 없이 이 브라우저 안에서만 엽니다</span></div>' +
-      '<div id="tx-vw-info"></div></div><div id="tx-vw-preview" style="margin-top:12px"></div>';
+      '<div id="tx-vw-info"></div></div>' +
+      '<div class="card tx-vw-acts" id="tx-vw-acts" hidden>' +
+        '<div class="tx-row" style="justify-content:space-between">' +
+          '<div class="tx-row">' +
+            '<button class="btn primary" id="tx-vw-print">' + ic('printer', 14) + ' PDF로 저장(인쇄)</button>' +
+            '<button class="btn" id="tx-vw-import">' + ic('file', 14) + ' 내 문서로 불러오기</button>' +
+          '</div>' +
+          '<span class="tx-tag" id="tx-vw-kind"></span>' +
+        '</div>' +
+        '<p class="tx-note">본문·표 위주 빠른 변환용이며, 복잡한 한글 서식은 한컴오피스 저장을 권장합니다.</p>' +
+      '</div>' +
+      '<div id="tx-vw-preview" style="margin-top:12px"></div>';
     var fileIn = qs(body, '#tx-vw-file'), info = qs(body, '#tx-vw-info'), prev = qs(body, '#tx-vw-preview');
+    vwEls = { acts: qs(body, '#tx-vw-acts'), kind: qs(body, '#tx-vw-kind') };
     qs(body, '#tx-vw-pick').addEventListener('click', function () { fileIn.click(); });
+    qs(body, '#tx-vw-print').addEventListener('click', viewerPrint);
+    qs(body, '#tx-vw-import').addEventListener('click', viewerImportDoc);
     fileIn.addEventListener('change', function () {
       var f = fileIn.files && fileIn.files[0]; if (!f) return;
       openInViewer(f, info, prev);
@@ -594,6 +748,7 @@
 
   function openInViewer(f, info, prev) {
     var ext = F.extOf(f.name);
+    viewerClear();
     info.innerHTML = '<p class="tx-note" style="margin-top:8px">「' + esc(f.name) + '」 (' + fmtBytes(f.size) + ') — 여는 중…</p>';
     prev.innerHTML = '';
     if (ext === 'hwpx') return viewHwpx(f, info, prev);
@@ -620,9 +775,10 @@
         var pv = zip.file('Preview/PrvText.txt');
         if (pv) { var t = await pv.async('string'); blocks = t.split(/\r?\n/).filter(function (s) { return s.trim(); }).map(function (s) { return { type: 'p', text: s }; }); }
       }
+      viewerSetCur(f, '한글 HWPX', function () { return { title: F.baseName(f.name), html: blocksToDocHtml(blocks) }; });
       info.innerHTML = viewerHead(f, '한글 HWPX') + '<p class="tx-note">한글 파일(ZIP) 안의 본문(section0.xml)에서 글자와 표를 읽었습니다. 서식·그림은 미리보기에 나오지 않습니다.</p>';
       prev.innerHTML = '<div class="card"><div class="tx-docprev" id="tx-vw-doc">' + blocksToHtml(blocks) + '</div></div>';
-    }).catch(function (err) { info.innerHTML = ''; prev.innerHTML = '<div class="tx-libwarn">한글 파일을 열지 못했습니다. ' + esc(err && err.message ? err.message : '') + '</div>'; });
+    }).catch(function (err) { viewerClear(); info.innerHTML = ''; prev.innerHTML = '<div class="tx-libwarn">한글 파일을 열지 못했습니다. ' + esc(err && err.message ? err.message : '') + '</div>'; });
   }
   function viewDocx(f, info, prev) {
     F.readFileBytes(f).then(function (buf) { return T.loadLib('jszip').then(function (JSZip) { return JSZip.loadAsync(buf); }); }).then(async function (zip) {
@@ -630,9 +786,10 @@
       if (!entry) throw new Error('Word 문서 구조(word/document.xml)가 없습니다.');
       var xml = await entry.async('string');
       var blocks = parseDocxXml(xml);
+      viewerSetCur(f, '워드 DOCX', function () { return { title: F.baseName(f.name), html: blocksToDocHtml(blocks) }; });
       info.innerHTML = viewerHead(f, '워드 DOCX') + '<p class="tx-note">Word 본문(document.xml)에서 글자와 표를 읽었습니다. 서식·그림은 미리보기에 나오지 않습니다.</p>';
       prev.innerHTML = '<div class="card"><div class="tx-docprev" id="tx-vw-doc">' + blocksToHtml(blocks) + '</div></div>';
-    }).catch(function (err) { info.innerHTML = ''; prev.innerHTML = '<div class="tx-libwarn">Word 파일을 열지 못했습니다. ' + esc(err && err.message ? err.message : '') + '</div>'; });
+    }).catch(function (err) { viewerClear(); info.innerHTML = ''; prev.innerHTML = '<div class="tx-libwarn">Word 파일을 열지 못했습니다. ' + esc(err && err.message ? err.message : '') + '</div>'; });
   }
 
   function sheetPreviewAoa(aoa, maxRows, maxCols) {
@@ -656,6 +813,11 @@
         var names = wb.SheetNames.slice();
         info.innerHTML = viewerHead(f, isCsv ? 'CSV' : '엑셀') + '<p class="tx-note">' + (isCsv ? 'CSV 글자 인코딩을 자동으로 맞춰 읽었습니다' : '엑셀 파일의 첫 시트부터 차례로 보여 줍니다') + ' · 시트 ' + names.length + '개 · 미리보기는 앞 200행 × 40열까지입니다.</p>';
         var cur = 0;
+        viewerSetCur(f, isCsv ? 'CSV' : '엑셀', function () {
+          var ws = wb.Sheets[names[cur]];
+          var aoa = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: false }) : [];
+          return { title: F.baseName(f.name), html: aoaToDocHtml(aoa, 500, 60) };
+        });
         function sheetHtml(i) {
           var ws = wb.Sheets[names[i]];
           var aoa = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: false }) : [];
@@ -694,15 +856,16 @@
         }
         draw();
       });
-    }).catch(function (err) { info.innerHTML = ''; prev.innerHTML = '<div class="tx-libwarn">표 파일을 열지 못했습니다. ' + esc(err && err.message ? err.message : '') + '</div>'; });
+    }).catch(function (err) { viewerClear(); info.innerHTML = ''; prev.innerHTML = '<div class="tx-libwarn">표 파일을 열지 못했습니다. ' + esc(err && err.message ? err.message : '') + '</div>'; });
   }
 
   function viewTextFile(f, info, prev) {
     F.readFileBytes(f).then(function (buf) {
       var txt = F.decodeTextAuto(buf);
+      viewerSetCur(f, '텍스트', function () { return { title: F.baseName(f.name), html: textToDocHtml(txt.slice(0, 200000)) }; });
       info.innerHTML = viewerHead(f, '텍스트') + '';
       prev.innerHTML = '<div class="card"><pre class="tx-pretext">' + esc(txt.slice(0, 60000)) + '</pre>' + (txt.length > 60000 ? '<p class="tx-note">앞 60,000자만 보여 줍니다.</p>' : '') + '</div>';
-    }).catch(function () { prev.innerHTML = '<div class="tx-libwarn">파일을 읽지 못했습니다.</div>'; });
+    }).catch(function () { viewerClear(); prev.innerHTML = '<div class="tx-libwarn">파일을 읽지 못했습니다.</div>'; });
   }
 
   function viewPdf(f, info, prev) {

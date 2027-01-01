@@ -143,6 +143,124 @@
     return null;
   };
 
+  /* ───────────────────────── 이름 도장 자동 생성 (캔버스 → 투명 PNG) ───────────────────────── */
+  var NS_MAXLEN = 12;
+  var NS_FONT = '"Noto Serif CJK KR","Noto Serif KR","Nanum Myeongjo",Batang,"바탕",serif';
+  var NS_SHAPES = {
+    circle: { w: 480, h: 480, label: '원형 인감' },
+    ellipse: { w: 480, h: 320, label: '타원형 막도장' },
+    rect: { w: 480, h: 360, label: '사각형 직인' }
+  };
+  var NS_COLORS = { '#C81E1E': '주홍 인주', '#991B1B': '진빨강', '#1D4ED8': '파랑' };
+  T.nameStampShapes = NS_SHAPES; T.nameStampColors = NS_COLORS; T.nameStampMaxLen = NS_MAXLEN;
+  function nsTrimText(s) { return trim(s).replace(/\s+/g, ' ').slice(0, NS_MAXLEN); }
+  function nsHash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function nsRand(seed) {
+    return function () {
+      seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function nsLabel(opts) {
+    var t = nsTrimText(opts && opts.text);
+    if (!t) return '';
+    if (!(opts && opts.autoIn === false) && !/[인印]$/.test(t)) t += '印';
+    return t;
+  }
+  function nsLines(text, maxPer) {
+    if (text.length <= maxPer) return [text];
+    var count = Math.ceil(text.length / maxPer);
+    var per = Math.ceil(text.length / count);
+    var out = [];
+    for (var i = 0; i < text.length; i += per) out.push(text.slice(i, i + per));
+    return out;
+  }
+  function nsFit(ctx, lines, maxW, maxH, maxFont) {
+    var size = maxFont;
+    while (size > 10) {
+      ctx.font = '700 ' + size + 'px ' + NS_FONT;
+      var w = 0;
+      for (var i = 0; i < lines.length; i++) w = Math.max(w, ctx.measureText(lines[i]).width);
+      if (w <= maxW && size * 1.08 * lines.length <= maxH) break;
+      size -= 2;
+    }
+    return size;
+  }
+  function nsRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+  function nsVintage(cv, seedText) {
+    var ctx = cv.getContext('2d');
+    var tmp = document.createElement('canvas'); tmp.width = cv.width; tmp.height = cv.height;
+    tmp.getContext('2d').drawImage(cv, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.save(); ctx.filter = 'blur(1.6px)'; ctx.globalAlpha = 0.28; ctx.drawImage(tmp, 0, 0); ctx.restore();
+    ctx.drawImage(tmp, 0, 0);
+    var rnd = nsRand(nsHash(seedText));
+    var sc = cv.width / 480, area = cv.width * cv.height;
+    ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
+    var n = Math.round(area / 1400);
+    for (var i = 0; i < n; i++) {
+      var x = rnd() * cv.width, y = rnd() * cv.height, r = (0.5 + rnd() * 2.2) * sc;
+      ctx.globalAlpha = 0.05 + rnd() * 0.22;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    var m = Math.round(area / 24000) + 2;
+    for (var j = 0; j < m; j++) {
+      var x2 = rnd() * cv.width, y2 = rnd() * cv.height, r2 = (2 + rnd() * 4.5) * sc;
+      ctx.globalAlpha = 0.04 + rnd() * 0.08;
+      ctx.beginPath(); ctx.arc(x2, y2, r2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function nsDraw(cv, opts) {
+    opts = opts || {};
+    var shape = NS_SHAPES[opts.shape] ? opts.shape : 'circle';
+    var dim = NS_SHAPES[shape];
+    var color = NS_COLORS[opts.color] ? opts.color : '#C81E1E';
+    var text = nsLabel(opts);
+    cv.width = dim.w; cv.height = dim.h;
+    var ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, dim.w, dim.h);
+    if (!text) return cv;
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineJoin = 'round';
+    var lines, maxW, maxH, maxFont, cx = dim.w / 2, cy = dim.h / 2;
+    if (shape === 'circle') {
+      ctx.lineWidth = 16; ctx.beginPath(); ctx.arc(cx, cy, 224, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(cx, cy, 205, 0, Math.PI * 2); ctx.stroke();
+      lines = nsLines(text, 4); maxW = 338; maxH = 330; maxFont = 132;
+    } else if (shape === 'ellipse') {
+      ctx.lineWidth = 16; ctx.beginPath(); ctx.ellipse(cx, cy, 222, 142, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 3.5; ctx.beginPath(); ctx.ellipse(cx, cy, 204, 126, 0, 0, Math.PI * 2); ctx.stroke();
+      lines = nsLines(text, 6); maxW = 340; maxH = 186; maxFont = 108;
+    } else {
+      ctx.lineWidth = 16; nsRoundRect(ctx, 14, 14, dim.w - 28, dim.h - 28, 12); ctx.stroke();
+      ctx.lineWidth = 3.5; nsRoundRect(ctx, 38, 38, dim.w - 76, dim.h - 76, 6); ctx.stroke();
+      lines = nsLines(text, 6); maxW = 360; maxH = 246; maxFont = 124;
+    }
+    var size = nsFit(ctx, lines, maxW, maxH, maxFont);
+    ctx.font = '700 ' + size + 'px ' + NS_FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color;
+    var lineH = size * 1.08;
+    var startY = cy - (lines.length - 1) * lineH / 2 + size * 0.02;
+    for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], cx, startY + i * lineH);
+    if (opts.vintage !== false) nsVintage(cv, text + '|' + shape + '|' + color);
+    return cv;
+  }
+  T.nameStamp = {
+    make: function (opts) { var cv = document.createElement('canvas'); return nsDraw(cv, opts); },
+    render: function (cv, opts) { return nsDraw(cv, opts); },
+    dataUrl: function (opts) { return nsDraw(document.createElement('canvas'), opts).toDataURL('image/png'); },
+    label: nsLabel,
+    text: nsTrimText
+  };
+
   /* ───────────────────────── 도구함 화면 뼈대 ───────────────────────── */
   function homeHTML() {
     var h = '<div class="tx-toolhead"><h1><span class="tx-ico">' + ic('tools', 18) + '</span>실무 도구함</h1>' +
@@ -198,7 +316,35 @@
   });
 
   function mountStampTool(body) {
-    body.innerHTML = '<div class="tx-grid-2">' +
+    body.innerHTML =
+      '<section class="card" id="tx-nst-card">' +
+        '<h3 class="tx-h">이름만 치면 도장 자동 생성 <span class="tx-tag">원형 · 타원 · 사각</span></h3>' +
+        '<p class="tx-p">이름이나 상호(최대 12자)를 넣으면 잉크 색과 모양에 맞춰 뒤가 투명한 도장 PNG를 바로 만듭니다. 만든 도장은 문서의 (인) 자리와 PDF에 찍을 수 있습니다.</p>' +
+        '<div class="tx-grid-2" style="margin-top:10px">' +
+          '<div>' +
+            '<label class="tx-field">이름 또는 상호 (최대 12자)<input id="tx-nst-text" class="input" type="text" maxlength="12" placeholder="예: 권혁철, 행복행정사" autocomplete="off" spellcheck="false"></label>' +
+            '<div class="tx-field-row">' +
+              '<label class="tx-field">모양<select id="tx-nst-shape" class="select"><option value="circle">원형 인감</option><option value="ellipse">타원형 막도장</option><option value="rect">사각형 직인</option></select></label>' +
+              '<label class="tx-field">색상<select id="tx-nst-color" class="select"><option value="#C81E1E">주홍 인주</option><option value="#991B1B">진빨강</option><option value="#1D4ED8">파랑</option></select></label>' +
+            '</div>' +
+            '<label class="tx-field"><span>찍을 때 크기 — <b id="tx-nst-sizev">22</b> mm</span><input type="range" id="tx-nst-size" min="12" max="45" value="22"></label>' +
+            '<div class="tx-row top">' +
+              '<label class="tx-inline"><input type="checkbox" id="tx-nst-in" checked> 끝에 인(印) 붙이기</label>' +
+              '<label class="tx-inline"><input type="checkbox" id="tx-nst-vintage" checked> 빈티지 인주 질감</label>' +
+            '</div>' +
+            '<div class="tx-row top">' +
+              '<button class="btn primary" id="tx-nst-save" disabled>' + ic('plus', 14) + ' 내 도장으로 저장</button>' +
+              '<button class="btn" id="tx-nst-dl" disabled>' + ic('download', 14) + ' 투명 PNG 다운로드</button>' +
+            '</div>' +
+          '</div>' +
+          '<div>' +
+            '<div class="tx-sub">미리보기 · 투명 배경</div>' +
+            '<div class="tx-nst-board tx-checker" id="tx-nst-board"><canvas id="tx-nst-canvas" aria-label="도장 미리보기"></canvas></div>' +
+            '<div class="tx-sub" id="tx-nst-meta">이름을 입력하면 도장이 만들어집니다.</div>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
+      '<div class="tx-grid-2" style="margin-top:12px">' +
       '<section class="card" id="tx-st-card">' +
         '<h3 class="tx-h">도장 사진 → 배경 지우기</h3>' +
         '<p class="tx-p">도장이 찍힌 종이 사진을 고른 뒤, 강도를 움직여 흰 종이 배경이 투명하게 빠지는 지점을 맞추세요. 붉은·푸른 잉크는 남습니다.</p>' +
@@ -228,11 +374,56 @@
       '<div class="tx-list" id="tx-saved-list"></div>' +
       '<div class="tx-row top"><button class="btn sm" id="tx-st-go-pdf">' + ic('file', 13) + ' 저장한 도장·서명을 PDF에 찍으러 가기</button></div>' +
     '</section>';
+    initNameStampGen(body);
     initStampPhoto(body);
     initSignPad(body);
     renderSavedStamps(body);
     var goPdf = qs(body, '#tx-st-go-pdf');
     if (goPdf) goPdf.addEventListener('click', function () { if (T.openPdfTab) T.openPdfTab('stamp'); else A().go('#/tools/pdf'); });
+  }
+
+  function initNameStampGen(body) {
+    var txt = qs(body, '#tx-nst-text'), shape = qs(body, '#tx-nst-shape'), color = qs(body, '#tx-nst-color');
+    var size = qs(body, '#tx-nst-size'), sizeV = qs(body, '#tx-nst-sizev');
+    var autoIn = qs(body, '#tx-nst-in'), vintage = qs(body, '#tx-nst-vintage');
+    var cv = qs(body, '#tx-nst-canvas'), board = qs(body, '#tx-nst-board'), meta = qs(body, '#tx-nst-meta');
+    var dl = qs(body, '#tx-nst-dl'), sv = qs(body, '#tx-nst-save');
+    if (!txt || !cv) return;
+    function opts() {
+      return { text: txt.value, shape: shape.value, color: color.value, autoIn: autoIn.checked, vintage: vintage.checked, mm: +size.value || 22 };
+    }
+    function draw() {
+      var o = opts();
+      T.nameStamp.render(cv, o);
+      var has = !!nsTrimText(o.text);
+      cv.style.display = has ? 'block' : 'none';
+      cv.style.width = Math.round(Math.max(96, Math.min(250, o.mm * 5.2))) + 'px';
+      dl.disabled = !has; sv.disabled = !has;
+      board.classList.toggle('empty', !has);
+      meta.textContent = has
+        ? nsLabel(o) + ' · ' + NS_SHAPES[o.shape].label + ' · ' + NS_COLORS[o.color] + ' · 찍을 때 ' + o.mm + 'mm'
+        : '이름을 입력하면 도장이 만들어집니다.';
+    }
+    txt.addEventListener('input', draw);
+    [shape, color, autoIn, vintage].forEach(function (el) { el.addEventListener('change', draw); });
+    size.addEventListener('input', function () { sizeV.textContent = size.value; draw(); });
+    dl.addEventListener('click', function () {
+      var t = nsTrimText(txt.value); if (!t) return;
+      canvasToBlob(cv, 'image/png').then(function (blob) {
+        if (blob) A().downloadBlob(blob, '도장_' + A().safeFileName(t) + '_' + todayDash() + '.png');
+      });
+    });
+    sv.addEventListener('click', function () {
+      var o = opts(); var t = nsTrimText(o.text); if (!t) return;
+      var label = t + (o.shape === 'circle' ? ' 인감' : o.shape === 'ellipse' ? ' 막도장' : ' 직인');
+      A().promptDialog('도장 이름', '저장할 이름', label).then(function (name) {
+        if (!name) return;
+        var items = loadStamps();
+        items.unshift({ id: uid('s'), name: name, kind: 'stamp', dataUrl: cv.toDataURL('image/png'), createdAt: Date.now(), mm: o.mm, shape: o.shape, color: o.color });
+        if (saveStamps(items)) { toast('「' + name + '」 도장을 저장했습니다.'); renderSavedStamps(body); }
+      });
+    });
+    draw();
   }
 
   function initStampPhoto(body) {
@@ -356,10 +547,10 @@
   function renderSavedStamps(body) {
     var host = qs(body, '#tx-saved-list'); if (!host) return;
     var items = loadStamps();
-    if (!items.length) { host.innerHTML = '<div class="tx-empty">저장한 도장·서명이 아직 없습니다. 위에서 도장 사진의 배경을 지우거나 서명을 그려 「저장」을 누르면 여기에 모입니다.</div>'; return; }
+    if (!items.length) { host.innerHTML = '<div class="tx-empty">저장한 도장·서명이 아직 없습니다. 위에서 이름으로 도장을 만들거나, 도장 사진의 배경을 지우거나, 서명을 그려 「저장」을 누르면 여기에 모입니다.</div>'; return; }
     host.innerHTML = items.map(function (it) {
       return '<div class="tx-item"><div class="tx-thumb tx-checker"><img src="' + it.dataUrl + '" alt=""></div>' +
-        '<div class="tx-meta"><b>' + esc(it.name) + '</b><span>' + (it.kind === 'sign' ? '서명' : '도장') + ' · ' + A().fmtDot(it.createdAt || Date.now()) + ' 저장</span></div>' +
+        '<div class="tx-meta"><b>' + esc(it.name) + '</b><span>' + (it.kind === 'sign' ? '서명' : (it.shape && NS_SHAPES[it.shape] ? NS_SHAPES[it.shape].label : '도장')) + (it.mm ? ' · ' + it.mm + 'mm' : '') + ' · ' + A().fmtDot(it.createdAt || Date.now()) + ' 저장</span></div>' +
         '<div class="tx-act"><button class="btn sm" data-tx-st-dl="' + escAttr(it.id) + '">' + ic('download', 13) + ' PNG</button>' +
         '<button class="btn icon sm quiet" data-tx-st-del="' + escAttr(it.id) + '" title="지우기" aria-label="지우기">' + ic('trash', 14) + '</button></div></div>';
     }).join('');
@@ -387,23 +578,37 @@
     var doc = A().activeDoc(); if (!doc) { toast('문서를 연 상태에서 누르세요.', 'warn'); return; }
     A().flushPending();
     var stamps = loadStamps();
-    if (!stamps.length) {
-      A().openModal({
-        title: '도장·서명 찍기',
-        body: '<p>저장해 둔 도장·서명이 아직 없습니다. 먼저 <b>실무 도구함 → 내 도장·서명</b>에서 도장 사진의 배경을 지우거나 서명을 그려 저장해 주세요.</p>',
-        actions: [{ label: '닫기', value: 'close' }, { label: '도장 만들러 가기', value: 'go', kind: 'primary' }]
-      }).then(function (res) { if (res && res.action === 'go') A().go('#/tools/stamp'); });
-      return;
-    }
-    var cur = stamps[0].id;
-    var body = '<p class="modal-note">문서 안의 <b>(인)</b> 글자를 찾아 저장한 도장·서명 그림으로 바꿔 넣습니다. 이미지가 들어가므로 인쇄·PDF에도 그대로 찍힙니다.</p>' +
-      '<div class="tx-field"><label>찍을 도장·서명</label><div class="tx-imgpick" id="tx-sd-pick">' +
-      stamps.map(function (it) { return '<button type="button" data-sd-id="' + escAttr(it.id) + '" class="' + (it.id === cur ? 'on' : '') + '"><img src="' + it.dataUrl + '" alt=""><span>' + esc(it.name) + '</span></button>'; }).join('') +
-      '</div></div>' +
-      '<div class="form-grid" style="margin-top:10px">' +
+    var settings = A().state().settings || {};
+    var defName = nsTrimText(settings.adminName || '');
+    var mode = stamps.length ? 'saved' : 'name';
+    var cur = stamps.length ? stamps[0].id : null;
+    var savedName = stamps.length ? stamps[0].name : '';
+    var body = '<p class="modal-note">문서 안의 <b>(인)</b> 글자를 찾아 도장·서명 그림으로 바꿔 넣습니다. 이름만 넣으면 도장을 그 자리에서 만들어 바로 찍습니다.</p>' +
+      '<div class="modal-section">' +
+        '<h3>이름으로 도장 바로 만들기 <span class="tx-tag">원형 · 타원 · 사각</span></h3>' +
+        '<div class="tx-field-row" style="margin-top:8px">' +
+          '<label class="tx-field" style="flex:2 1 180px">이름 또는 상호 (최대 12자)<input id="tx-sd-name" name="stName" class="input" maxlength="12" placeholder="예: 권혁철, 행복행정사" value="' + escAttr(defName) + '" autocomplete="off" spellcheck="false"></label>' +
+          '<label class="tx-field" style="flex:1 1 110px">모양<select id="tx-sd-shape" name="stShape" class="select"><option value="circle">원형 인감</option><option value="ellipse">타원형 막도장</option><option value="rect">사각형 직인</option></select></label>' +
+          '<label class="tx-field" style="flex:1 1 110px">색상<select id="tx-sd-color" name="stColor" class="select"><option value="#C81E1E">주홍 인주</option><option value="#991B1B">진빨강</option><option value="#1D4ED8">파랑</option></select></label>' +
+        '</div>' +
+        '<div class="tx-row top">' +
+          '<label class="tx-inline"><input type="checkbox" id="tx-sd-in" name="stAutoIn" checked> 끝에 인(印) 붙이기</label>' +
+          '<label class="tx-inline"><input type="checkbox" id="tx-sd-vintage" name="stVintage" checked> 빈티지 인주 질감</label>' +
+          '<label class="tx-inline"><input type="checkbox" id="tx-sd-save" name="stSave" checked> 내 도장에도 저장</label>' +
+        '</div>' +
+        '<div class="tx-nst-board tx-checker" id="tx-sd-board" title="누르면 이 이름 도장으로 찍습니다" style="margin-top:8px"><canvas id="tx-sd-prev" aria-label="이름 도장 미리보기"></canvas></div>' +
+      '</div>' +
+      '<div class="modal-section">' +
+        '<h3>저장한 도장·서명 쓰기</h3>' +
+        (stamps.length
+          ? '<div class="tx-imgpick" id="tx-sd-pick">' + stamps.map(function (it) { return '<button type="button" data-sd-id="' + escAttr(it.id) + '" class="' + (mode === 'saved' && it.id === cur ? 'on' : '') + '"><img src="' + it.dataUrl + '" alt=""><span>' + esc(it.name) + '</span></button>'; }).join('') + '</div>'
+          : '<p class="modal-note">저장해 둔 도장·서명이 없습니다. 위에서 이름을 넣어 첫 도장을 만들어 보세요.</p>') +
+      '</div>' +
+      '<div class="form-grid" style="margin-top:4px">' +
         '<div class="field"><label for="tx-sd-size">크기 (가로 mm)</label><input id="tx-sd-size" name="stSize" class="input" type="number" min="8" max="60" step="1" value="22"></div>' +
         '<div class="field"><label for="tx-sd-where">찍는 방법</label><select id="tx-sd-where" name="stWhere" class="select"><option value="find">문서 안의 (인) 글자 자리에 넣기</option><option value="end">문서 맨 아래(서명란 끝)에 붙이기</option></select></div>' +
       '</div>' +
+      '<input type="hidden" name="stSrc" id="tx-sd-src" value="' + mode + '">' +
       '<div class="tx-result" style="margin-top:10px" id="tx-sd-info"></div>' +
       '<div class="modal-section" style="margin-top:8px"><h3>모든 페이지에 도장 찍기 (인쇄 간인)</h3>' +
         '<p class="modal-note">PDF(인쇄)로 내보낼 때 모든 쪽의 같은 자리에 도장을 함께 찍습니다. 화면 지면에는 보이지 않고 인쇄·PDF에만 나옵니다.</p>' +
@@ -417,37 +622,93 @@
       onMount: function (back) {
         var info = qs(back, '#tx-sd-info');
         var where = qs(back, '#tx-sd-where');
+        var srcEl = qs(back, '#tx-sd-src');
+        var nameInp = qs(back, '#tx-sd-name'), shapeEl = qs(back, '#tx-sd-shape'), colorEl = qs(back, '#tx-sd-color');
+        var inEl = qs(back, '#tx-sd-in'), vintEl = qs(back, '#tx-sd-vintage');
+        var sizeEl = qs(back, '#tx-sd-size');
+        var prev = qs(back, '#tx-sd-prev'), board = qs(back, '#tx-sd-board');
         function countIn() {
           var d = document.createElement('div'); d.innerHTML = doc.html;
           var txt = d.textContent || '';
           var m = txt.match(/\(\s*인\s*\)/g);
           return m ? m.length : 0;
         }
+        function drawPrev() {
+          var o = { text: nameInp.value, shape: shapeEl.value, color: colorEl.value, autoIn: inEl.checked, vintage: vintEl.checked };
+          T.nameStamp.render(prev, o);
+          var has = !!nsTrimText(o.text);
+          prev.style.display = has ? 'block' : 'none';
+          var mm = Math.max(8, Math.min(60, +sizeEl.value || 22));
+          prev.style.width = Math.round(Math.max(96, Math.min(190, mm * 4.6))) + 'px';
+          board.classList.toggle('empty', !has);
+        }
         function refresh() {
           var n = countIn();
-          info.innerHTML = where.value === 'find'
-            ? (n ? '문서에서 <b>(인)</b> 글자 <b>' + n + '곳</b>을 찾았습니다. 문서에 찍기를 누르면 그 자리에 도장이 들어갑니다.' : '문서에 <b>(인)</b> 글자가 없습니다. 「문서 맨 아래에 붙이기」를 고르거나, 지면에 (인)을 먼저 써 넣으세요.')
+          var srcText = mode === 'name'
+            ? '찍을 도장: <b>이름으로 만들기</b>' + (nsTrimText(nameInp.value) ? ' — 「' + esc(nsLabel({ text: nameInp.value, autoIn: inEl.checked })) + '」' : '')
+            : '찍을 도장: <b>저장한 도장</b> 「' + esc(savedName) + '」';
+          var whereText = where.value === 'find'
+            ? (n ? '문서에서 <b>(인)</b> 글자 <b>' + n + '곳</b>을 찾았습니다. 「문서에 찍기」를 누르면 그 자리에 도장이 들어갑니다.' : '문서에 <b>(인)</b> 글자가 없습니다. 「문서 맨 아래에 붙이기」를 고르거나, 지면에 (인)을 먼저 써 넣으세요.')
             : '문서 맨 아래(서명란 끝)에 도장을 붙입니다.';
+          info.innerHTML = '<div>' + srcText + '</div><div style="margin-top:4px">' + whereText + '</div>';
         }
+        function setMode(m) {
+          mode = m; srcEl.value = m;
+          qsa(back, '#tx-sd-pick button').forEach(function (x) { x.classList.toggle('on', m === 'saved' && x.getAttribute('data-sd-id') === cur); });
+          refresh();
+        }
+        nameInp.addEventListener('input', function () { if (mode !== 'name') setMode('name'); else refresh(); drawPrev(); });
+        [shapeEl, colorEl, inEl, vintEl].forEach(function (el) {
+          el.addEventListener('change', function () { if (mode !== 'name') setMode('name'); else refresh(); drawPrev(); });
+        });
+        sizeEl.addEventListener('input', drawPrev);
+        board.addEventListener('click', function () { setMode('name'); try { nameInp.focus(); } catch (e) {} });
         qsa(back, '#tx-sd-pick button').forEach(function (b) {
           b.addEventListener('click', function () {
             cur = b.getAttribute('data-sd-id');
-            qsa(back, '#tx-sd-pick button').forEach(function (x) { x.classList.toggle('on', x === b); });
+            var it = stamps.filter(function (x) { return x.id === cur; })[0];
+            savedName = it ? it.name : '';
+            if (it && it.mm) sizeEl.value = Math.max(8, Math.min(60, +it.mm || 22));
+            setMode('saved'); drawPrev();
           });
         });
         where.addEventListener('change', refresh);
-        refresh();
+        var okBtn = back.querySelector('[data-modal-action="ok"]');
+        if (okBtn) okBtn.addEventListener('click', function (e) {
+          if (mode === 'name' && !nsTrimText(nameInp.value)) {
+            e.preventDefault(); e.stopPropagation();
+            toast('도장에 넣을 이름을 입력해 주세요.', 'warn');
+            try { nameInp.focus(); } catch (err) {}
+          }
+        });
+        drawPrev(); refresh();
       }
     }).then(function (res) {
       if (!res || res.action !== 'ok') return;
-      var stamp = loadStamps().filter(function (x) { return x.id === cur; })[0];
-      if (!stamp) { toast('도장을 찾지 못했습니다.', 'warn'); return; }
       var d = res.data || {};
       var sizeMm = Math.max(8, Math.min(60, +d.stSize || 22));
       var whereVal = d.stWhere === 'end' ? 'end' : 'find';
       var allOn = !!d.stAll;
       var pos = d.stPos || 'tr';
-      applyStampToDoc(doc, stamp, sizeMm, whereVal, allOn, cur, pos);
+      var src = d.stSrc === 'name' ? 'name' : 'saved';
+      var stamp = null;
+      if (src === 'name') {
+        var nm = nsTrimText(d.stName || '');
+        if (!nm) { toast('도장에 넣을 이름을 입력해 주세요.', 'warn'); return; }
+        var o = { text: nm, shape: d.stShape, color: d.stColor, autoIn: !!d.stAutoIn, vintage: !!d.stVintage };
+        var label = nm + (o.shape === 'circle' ? ' 인감' : o.shape === 'ellipse' ? ' 막도장' : ' 직인');
+        stamp = { id: uid('s'), name: label, kind: 'stamp', dataUrl: T.nameStamp.dataUrl(o), createdAt: Date.now(), mm: sizeMm, shape: o.shape, color: o.color };
+        if (d.stSave || allOn) {
+          var items = loadStamps();
+          var same = items.filter(function (x) { return x.name === stamp.name && x.dataUrl === stamp.dataUrl; })[0];
+          if (same) stamp = same;
+          else { items.unshift(stamp); saveStamps(items); }
+        }
+      } else {
+        stamp = loadStamps().filter(function (x) { return x.id === cur; })[0];
+        if (!stamp) { toast('저장한 도장을 찾지 못했습니다.', 'warn'); return; }
+      }
+      applyStampToDoc(doc, stamp, sizeMm, whereVal, allOn, stamp.id, pos);
     });
   }
 

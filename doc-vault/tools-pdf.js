@@ -621,6 +621,18 @@
       (stamps.length ? '<div class="tx-imgpick" id="tx-ps-pickimg">' + stamps.map(function (it) { return '<button type="button" data-ps-img="' + escAttr(it.id) + '" class="' + (st.imgId === it.id ? 'on' : '') + '"><img src="' + it.dataUrl + '" alt=""><span>' + esc(it.name) + '</span></button>'; }).join('') + '</div>'
         : '<p class="tx-p">저장해 둔 도장·서명이 없습니다. 실무 도구함 → <b>내 도장·서명</b>에서 먼저 만들거나, 아래 「이미지 파일 고르기」로 PNG·JPG를 올릴 수 있습니다. <button class="btn sm" data-action="open-tool" data-id="stamp">' + ic('edit', 13) + ' 내 도장·서명 만들기</button></p>') +
       '<div class="tx-row top"><input type="file" id="tx-ps-imgfile" accept="image/png,image/jpeg" class="tx-hidden-file"><button class="btn sm" id="tx-ps-imgpick">' + ic('upload', 13) + ' 이미지 파일 고르기 (PNG·JPG)</button><span class="tx-sub" id="tx-ps-imgname">' + (st.img ? '고른 도장: ' + esc(st.imgName || '이미지') : '고른 도장 없음') + '</span></div>' +
+      '<div class="tx-h" style="margin-top:14px">이름으로 도장 바로 만들기 <span class="tx-tag">원형 · 타원 · 사각</span></div>' +
+      '<div class="tx-field-row">' +
+        '<label class="tx-field" style="flex:2 1 170px">이름 또는 상호 (최대 12자)<input id="tx-ps-nst-text" class="input" type="text" maxlength="12" placeholder="예: 권혁철, 행복행정사" autocomplete="off" spellcheck="false"></label>' +
+        '<label class="tx-field" style="flex:1 1 110px">모양<select id="tx-ps-nst-shape" class="select"><option value="circle">원형 인감</option><option value="ellipse">타원형 막도장</option><option value="rect">사각형 직인</option></select></label>' +
+        '<label class="tx-field" style="flex:1 1 110px">색상<select id="tx-ps-nst-color" class="select"><option value="#C81E1E">주홍 인주</option><option value="#991B1B">진빨강</option><option value="#1D4ED8">파랑</option></select></label>' +
+      '</div>' +
+      '<div class="tx-row top">' +
+        '<label class="tx-inline"><input type="checkbox" id="tx-ps-nst-in" checked> 끝에 인(印) 붙이기</label>' +
+        '<label class="tx-inline"><input type="checkbox" id="tx-ps-nst-vintage" checked> 빈티지 인주 질감</label>' +
+        '<button class="btn primary sm" id="tx-ps-nst-make">' + ic('edit', 13) + ' 이름 도장 만들어 찍기</button>' +
+        '<span class="tx-sub" id="tx-ps-nst-state">이름을 넣고 누르면 바로 찍을 도장으로 선택됩니다.</span>' +
+      '</div>' +
       '<label class="tx-field">찍는 크기 — 쪽 가로의 <span id="tx-ps-szv">' + st.sizePct + '</span>% <input type="range" id="tx-ps-size" min="5" max="60" value="' + st.sizePct + '"></label>' +
       '<div class="tx-row top"><button class="btn primary" id="tx-ps-save"' + ((st.doc && st.placed.length) ? '' : ' disabled') + '>' + ic('download', 14) + ' 새 PDF로 저장</button>' +
       '<button class="btn sm" id="tx-ps-undo"' + (st.placed.length ? '' : ' disabled') + '>마지막 찍기 취소</button><button class="btn sm" id="tx-ps-clear"' + (st.placed.length ? '' : ' disabled') + '>전체 지우기</button>' +
@@ -653,6 +665,16 @@
     imgFileIn.addEventListener('change', function () {
       var f = imgFileIn.files && imgFileIn.files[0]; if (!f) return;
       F.readFileDataUrl(f).then(function (url) { selectImage(url, 'up' + Date.now(), f.name); qsa(host, '#tx-ps-pickimg button').forEach(function (x) { x.classList.remove('on'); }); });
+    });
+    $b('tx-ps-nst-make').addEventListener('click', function () {
+      var nm = String($b('tx-ps-nst-text').value || '').trim();
+      if (!nm) { toast('도장에 넣을 이름을 입력하세요.', 'warn'); return; }
+      var o = { text: nm, shape: $b('tx-ps-nst-shape').value, color: $b('tx-ps-nst-color').value, autoIn: $b('tx-ps-nst-in').checked, vintage: $b('tx-ps-nst-vintage').checked };
+      var url = T.nameStamp.dataUrl(o);
+      var label = T.nameStamp.label(o);
+      selectImage(url, 'name' + Date.now(), label + ' 도장');
+      qsa(host, '#tx-ps-pickimg button').forEach(function (x) { x.classList.remove('on'); });
+      $b('tx-ps-nst-state').textContent = '방금 만든 이름 도장 「' + label + '」을 찍을 도장으로 골랐습니다.';
     });
     function selectImage(dataUrl, id, name) {
       F.loadImage(dataUrl).then(function (img) {

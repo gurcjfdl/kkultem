@@ -899,6 +899,18 @@ details.tx-details > .tx-details-body { padding: 0 0 10px; }
 .print-stamp.bl { left: 12mm; bottom: 14mm; }
 .print-stamp.tl { left: 12mm; top: 10mm; }
 
+/* ───────────────────────── v3.1: 이름 도장 자동 생성 · 받은 파일 작업 막대 ───────────────────────── */
+#tx-nst-card .tx-grid-2 > div { min-width: 0; }
+.tx-nst-board { margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-height: 150px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.tx-nst-board canvas { display: block; height: auto; max-width: 100%; }
+.tx-nst-board.empty::before { content: "이름을 입력하면 여기에 도장이 보입니다"; font-size: 12px; color: var(--faint); text-align: center; line-height: 1.5; }
+.tx-vw-acts { margin-top: 12px; }
+.tx-vw-acts[hidden] { display: none; }
+.tx-vw-acts .tx-row { gap: 8px; }
+@media (max-width: 859px) {
+  .tx-nst-board { min-height: 120px; padding: 10px; }
+}
+
 @media (max-width: 859px) {
   .tx-grid-2 { grid-template-columns: 1fr; }
   .tx-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
