@@ -844,7 +844,8 @@ svg { display: block; flex: none; }
 .tx-stage.drawing { cursor: crosshair; }
 .tx-redact-box { position: absolute; background: #000; opacity: .86; pointer-events: none; }
 .tx-drag-box { position: absolute; border: 1.5px dashed var(--accent); background: rgba(31, 58, 77, .16); pointer-events: none; }
-.tx-placed { position: absolute; transform: translate(-50%, -50%); pointer-events: none; outline: 1px dashed rgba(31, 58, 77, .45); }
+.tx-placed { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; outline: 1px dashed rgba(31, 58, 77, .35); }
+.tx-placed.sel { outline: 2px solid var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); cursor: grabbing; }
 .tx-imgpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; margin-top: 9px; }
 .tx-imgpick button { border: 1px solid var(--line-soft); background: #fff; border-radius: 8px; padding: 5px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
 .tx-imgpick button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }

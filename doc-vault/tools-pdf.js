@@ -22,7 +22,7 @@
     comp: { name: '', bytes: null, dpi: 110, q: 70, result: null, info: '' },
     img2pdf: { files: [], margin: 10, orient: 'auto' },
     pdf2img: { name: '', bytes: null, doc: null, total: 0, scale: 2, pages: [] },
-    stamp: { name: '', bytes: null, doc: null, total: 0, pageNo: 1, img: null, imgId: null, imgW: 0, imgH: 0, sizePct: 20, placed: [], cssW: 0, cssH: 0 }
+    stamp: { name: '', bytes: null, doc: null, total: 0, pageNo: 1, img: null, imgId: null, imgW: 0, imgH: 0, sizeMm: 16, placed: [], sel: -1, pageWpt: 0, pageHpt: 0, cssW: 0, cssH: 0 }
   };
   var PDF_TABS = [
     { id: 'merge', label: '합치기' },
@@ -612,9 +612,19 @@
   }
 
   /* ═════════════════════════ 도장 · 서명 찍기 (PDF) ═════════════════════════ */
+  /* v3.3: 크기를 쪽 가로 %가 아닌 실제 mm로 찍는다. 1mm = 72/25.4 pt (2.83465pt) */
+  var PT_PER_MM = 72 / 25.4;
+  var STAMP_MIN_MM = 8, STAMP_MAX_MM = 60, STAMP_DEF_MM = 16;
+  function stampClampMm(v) { v = +v; if (!isFinite(v)) return STAMP_DEF_MM; return Math.max(STAMP_MIN_MM, Math.min(STAMP_MAX_MM, Math.round(v))); }
+  function stampMmText(mm) { return String(Math.round(mm * 10) / 10); }
+  function stampDimsText(mm, imgW, imgH) {
+    var h = mm * ((imgH || 1) / (imgW || 1));
+    return '가로 ' + stampMmText(mm) + 'mm × 세로 ' + stampMmText(h) + 'mm';
+  }
   function viewStampPdf(host) {
     var st = P.stamp;
     var stamps = T.getStamps ? T.getStamps() : [];
+    st.sizeMm = stampClampMm(st.sizeMm);
     host.innerHTML = '<div class="card">' +
       '<div class="tx-row"><input type="file" id="tx-ps-file" accept=".pdf,application/pdf" class="tx-hidden-file"><button class="btn" id="tx-ps-pick">' + ic('upload', 14) + ' PDF 파일 고르기</button><span class="tx-sub" id="tx-ps-name">' + (st.name ? esc(st.name) + ' · ' + st.total + '쪽' : '고른 PDF 없음') + '</span></div>' +
       '<div class="tx-h" style="margin-top:14px">찍을 도장·서명 고르기</div>' +
@@ -633,21 +643,81 @@
         '<button class="btn primary sm" id="tx-ps-nst-make">' + ic('edit', 13) + ' 이름 도장 만들어 찍기</button>' +
         '<span class="tx-sub" id="tx-ps-nst-state">이름을 넣고 누르면 바로 찍을 도장으로 선택됩니다.</span>' +
       '</div>' +
-      '<label class="tx-field">찍는 크기 — 쪽 가로의 <span id="tx-ps-szv">' + st.sizePct + '</span>% <input type="range" id="tx-ps-size" min="5" max="60" value="' + st.sizePct + '"></label>' +
+      '<div class="tx-h" style="margin-top:14px">찍는 크기 <span class="tx-tag">8~60mm · 1mm = 2.83465pt</span></div>' +
+      '<label class="tx-field">찍는 도장 가로 <b id="tx-ps-szv">' + st.sizeMm + '</b>mm <span class="tx-sub" id="tx-ps-szdim">' + (st.img ? '실제 크기 ' + stampDimsText(st.sizeMm, st.imgW, st.imgH) : '도장을 고르면 실제 가로×세로 mm가 표시됩니다') + '</span><input type="range" id="tx-ps-size" min="' + STAMP_MIN_MM + '" max="' + STAMP_MAX_MM + '" step="1" value="' + st.sizeMm + '"></label>' +
+      '<div class="tx-row top"><span class="tx-sub" id="tx-ps-selstate"></span></div>' +
       '<div class="tx-row top"><button class="btn primary" id="tx-ps-save"' + ((st.doc && st.placed.length) ? '' : ' disabled') + '>' + ic('download', 14) + ' 새 PDF로 저장</button>' +
-      '<button class="btn sm" id="tx-ps-undo"' + (st.placed.length ? '' : ' disabled') + '>마지막 찍기 취소</button><button class="btn sm" id="tx-ps-clear"' + (st.placed.length ? '' : ' disabled') + '>전체 지우기</button>' +
+      '<button class="btn sm" id="tx-ps-undo"' + (st.placed.length ? '' : ' disabled') + '>마지막 찍기 취소</button><button class="btn sm" id="tx-ps-delsel" disabled>선택한 도장 지우기</button><button class="btn sm" id="tx-ps-clear"' + (st.placed.length ? '' : ' disabled') + '>전체 지우기</button>' +
       '<span class="tx-sub" id="tx-ps-count">찍은 도장 ' + st.placed.length + '곳</span></div>' +
-      '<p class="tx-note">아래 미리보기에서 도장을 놓을 자리를 누르면 그 자리에 도장이 찍힙니다(쪽마다 여러 곳 가능). 「새 PDF로 저장」을 누르면 원본 PDF 위에 도장 그림이 얹힌 새 PDF가 만들어집니다.</p>' +
+      '<p class="tx-note">아래 미리보기를 누르면 그 자리에 도장이 찍힙니다(쪽마다 여러 곳 가능). 찍은 도장을 누르면 선택되고 <b>끌어서 (인) 자리로 옮길 수</b> 있으며, 선택한 도장은 위 <b>크기 슬라이더(8~60mm)</b>로 그 자리에서 바로 줄이거나 늘릴 수 있습니다. 「새 PDF로 저장」을 누르면 화면에서 본 그 크기(mm)와 위치 그대로 새 PDF에 얹힙니다.</p>' +
       '<div id="tx-ps-area"></div></div>';
     var $b = function (id) { return qs(host, '#' + id); };
     var area = $b('tx-ps-area'), fileIn = $b('tx-ps-file'), imgFileIn = $b('tx-ps-imgfile');
+    function selItem() {
+      if (st.sel == null || st.sel < 0) return null;
+      var p = st.placed[st.sel];
+      return (p && p.page === st.pageNo) ? p : null;
+    }
+    function updateSelUI() {
+      var sv = $b('tx-ps-szv'); if (sv) sv.textContent = stampClampMm(st.sizeMm);
+      var dim = $b('tx-ps-szdim');
+      if (dim) dim.textContent = st.img ? ('실제 크기 ' + stampDimsText(st.sizeMm, st.imgW, st.imgH)) : '도장을 고르면 실제 가로×세로 mm가 표시됩니다';
+      var p = selItem();
+      var ss = $b('tx-ps-selstate');
+      if (ss) ss.textContent = p
+        ? '선택한 도장 ' + (st.sel + 1) + '번째 · ' + stampDimsText(p.mm, p.imgW, p.imgH) + ' — 끌어서 옮기거나 슬라이더로 크기를 바꾸세요'
+        : '선택한 도장 없음 — 미리보기를 누르면 가로 ' + stampClampMm(st.sizeMm) + 'mm로 찍힙니다';
+      var del = $b('tx-ps-delsel'); if (del) del.disabled = !p;
+    }
+    function updateBtns() {
+      if (st.sel != null && st.sel >= st.placed.length) st.sel = -1;
+      $b('tx-ps-save').disabled = !(st.doc && st.placed.length);
+      $b('tx-ps-undo').disabled = !st.placed.length;
+      $b('tx-ps-clear').disabled = !st.placed.length;
+      var c = $b('tx-ps-count'); if (c) c.textContent = '찍은 도장 ' + st.placed.length + '곳';
+      updateSelUI();
+    }
+    function clampCenter(nx, ny, p) {
+      var pw = st.pageWpt || 595.28, ph = st.pageHpt || 841.89;
+      var wf = (p.mm * PT_PER_MM) / pw, hf = (p.mm * PT_PER_MM * ((p.imgH || 1) / (p.imgW || 1))) / ph;
+      function ax(v, f) { return f >= 1 ? 0.5 : Math.min(1 - f / 2, Math.max(f / 2, v)); }
+      return { nx: ax(nx, wf), ny: ax(ny, hf) };
+    }
+    function drawOverlays() {
+      var stage = qs(host, '#tx-ps-stage'); if (!stage) return;
+      qsa(stage, '.tx-placed').forEach(function (x) { x.parentNode.removeChild(x); });
+      var pw = st.pageWpt || 595.28;
+      st.placed.forEach(function (p, idx) {
+        if (p.page !== st.pageNo) return;
+        var img = document.createElement('img');
+        img.className = 'tx-placed' + (idx === st.sel ? ' sel' : '');
+        img.src = p.img; img.alt = ''; img.draggable = false; img.setAttribute('data-idx', idx);
+        img.style.left = (p.nx * 100) + '%'; img.style.top = (p.ny * 100) + '%';
+        img.style.width = ((p.mm * PT_PER_MM) / pw * 100) + '%';
+        stage.appendChild(img);
+      });
+    }
+    function select(idx) {
+      st.sel = idx;
+      var p = st.placed[idx];
+      if (p) { st.sizeMm = stampClampMm(p.mm); $b('tx-ps-size').value = st.sizeMm; }
+      drawOverlays(); updateBtns();
+    }
+    function placeAt(nx, ny) {
+      var p = { page: st.pageNo, nx: 0.5, ny: 0.5, mm: stampClampMm(st.sizeMm), imgId: st.imgId, img: st.img, imgW: st.imgW, imgH: st.imgH };
+      var c = clampCenter(nx, ny, p);
+      p.nx = c.nx; p.ny = c.ny;
+      st.placed.push(p);
+      st.sel = st.placed.length - 1;
+      drawOverlays(); updateBtns();
+    }
     $b('tx-ps-pick').addEventListener('click', function () { fileIn.click(); });
     fileIn.addEventListener('change', function () {
       var f = fileIn.files && fileIn.files[0]; if (!f) return;
       area.innerHTML = '<div class="tx-progress">PDF를 여는 중…</div>';
       F.readFileBytes(f).then(function (buf) {
         return pdfLoadBytes(buf).then(function (pdf) {
-          st.name = f.name; st.bytes = buf; st.doc = pdf; st.total = pdf.numPages; st.pageNo = 1; st.placed = [];
+          st.name = f.name; st.bytes = buf; st.doc = pdf; st.total = pdf.numPages; st.pageNo = 1; st.placed = []; st.sel = -1; st.pageWpt = 0; st.pageHpt = 0;
           $b('tx-ps-name').textContent = f.name + ' · ' + pdf.numPages + '쪽';
           renderStage();
           updateBtns();
@@ -680,18 +750,27 @@
       F.loadImage(dataUrl).then(function (img) {
         st.img = dataUrl; st.imgId = id; st.imgName = name; st.imgW = img.naturalWidth; st.imgH = img.naturalHeight;
         $b('tx-ps-imgname').textContent = '고른 도장: ' + name;
-        drawOverlays();
+        drawOverlays(); updateSelUI();
       }).catch(function () { toast('도장 이미지를 열지 못했습니다.', 'warn'); });
     }
-    $b('tx-ps-size').addEventListener('input', function () { st.sizePct = +this.value; $b('tx-ps-szv').textContent = st.sizePct; drawOverlays(); });
-    function updateBtns() {
-      $b('tx-ps-save').disabled = !(st.doc && st.placed.length);
-      $b('tx-ps-undo').disabled = !st.placed.length;
-      $b('tx-ps-clear').disabled = !st.placed.length;
-      var c = $b('tx-ps-count'); if (c) c.textContent = '찍은 도장 ' + st.placed.length + '곳';
-    }
-    $b('tx-ps-undo').addEventListener('click', function () { st.placed.pop(); drawOverlays(); updateBtns(); });
-    $b('tx-ps-clear').addEventListener('click', function () { st.placed = []; drawOverlays(); updateBtns(); });
+    $b('tx-ps-size').addEventListener('input', function () {
+      var v = stampClampMm(+this.value);
+      st.sizeMm = v;
+      var p = selItem();
+      if (p) p.mm = v; /* 선택한 도장은 그 자리에서 바로 크기가 바뀐다 */
+      drawOverlays(); updateSelUI();
+    });
+    $b('tx-ps-undo').addEventListener('click', function () {
+      st.placed.pop();
+      if (st.sel >= st.placed.length) st.sel = -1;
+      drawOverlays(); updateBtns();
+    });
+    $b('tx-ps-delsel').addEventListener('click', function () {
+      if (st.sel < 0 || !st.placed[st.sel]) return;
+      st.placed.splice(st.sel, 1); st.sel = -1;
+      drawOverlays(); updateBtns();
+    });
+    $b('tx-ps-clear').addEventListener('click', function () { st.placed = []; st.sel = -1; drawOverlays(); updateBtns(); });
     $b('tx-ps-save').addEventListener('click', async function () {
       if (!st.bytes || !st.placed.length) return;
       var btn = this; btn.disabled = true;
@@ -710,7 +789,8 @@
           }
           var pg = outDoc.getPage(pl.page - 1); if (!pg) continue;
           var sz = pg.getSize();
-          var w = sz.width * pl.pct / 100, h = w * (pl.imgH / pl.imgW || 1);
+          /* 화면 미리보기와 같은 mm·pt: 가로 = mm × 72/25.4 pt, 세로 = 가로 × 이미지 세로/가로 비율 */
+          var w = pl.mm * PT_PER_MM, h = w * (pl.imgH / pl.imgW || 1);
           var x = pl.nx * sz.width - w / 2, y = sz.height - pl.ny * sz.height - h / 2;
           x = Math.max(0, Math.min(sz.width - w, x)); y = Math.max(0, Math.min(sz.height - h, y));
           pg.drawImage(imgCache[pl.imgId], { x: x, y: y, width: w, height: h });
@@ -724,22 +804,13 @@
       btn.disabled = false;
     });
 
-    function drawOverlays() {
-      var stage = qs(host, '#tx-ps-stage'); if (!stage) return;
-      qsa(stage, '.tx-placed').forEach(function (x) { x.parentNode.removeChild(x); });
-      st.placed.filter(function (p) { return p.page === st.pageNo; }).forEach(function (p) {
-        var img = document.createElement('img'); img.className = 'tx-placed'; img.src = p.img; img.alt = '';
-        img.style.left = (p.nx * 100) + '%'; img.style.top = (p.ny * 100) + '%'; img.style.width = p.pct + '%';
-        stage.appendChild(img);
-      });
-    }
     function renderStage() {
       if (!st.doc) { area.innerHTML = ''; return; }
-      area.innerHTML = '<div class="tx-row" style="justify-content:space-between;margin-top:8px"><div class="tx-row"><button class="btn sm" id="tx-ps-prev"' + (st.pageNo <= 1 ? ' disabled' : '') + '>‹ 이전 쪽</button><span class="tx-sub" id="tx-ps-pn">' + st.pageNo + ' / ' + st.total + '쪽</span><button class="btn sm" id="tx-ps-next"' + (st.pageNo >= st.total ? ' disabled' : '') + '>다음 쪽 ›</button></div><span class="tx-sub">쪽을 누르면 그 자리에 도장이 찍힙니다</span></div>' +
+      area.innerHTML = '<div class="tx-row" style="justify-content:space-between;margin-top:8px"><div class="tx-row"><button class="btn sm" id="tx-ps-prev"' + (st.pageNo <= 1 ? ' disabled' : '') + '>‹ 이전 쪽</button><span class="tx-sub" id="tx-ps-pn">' + st.pageNo + ' / ' + st.total + '쪽</span><button class="btn sm" id="tx-ps-next"' + (st.pageNo >= st.total ? ' disabled' : '') + '>다음 쪽 ›</button></div><span class="tx-sub">눌러서 찍기 · 찍은 도장은 끌어서 이동</span></div>' +
         '<div style="overflow-x:auto;margin-top:6px"><div class="tx-stage" id="tx-ps-stage" style="cursor:copy"><canvas id="tx-ps-canvas"></canvas></div></div>';
       var stage = qs(area, '#tx-ps-stage'), canvas = qs(area, '#tx-ps-canvas');
-      qs(area, '#tx-ps-prev').addEventListener('click', function () { if (st.pageNo > 1) { st.pageNo--; renderStage(); } });
-      qs(area, '#tx-ps-next').addEventListener('click', function () { if (st.pageNo < st.total) { st.pageNo++; renderStage(); } });
+      qs(area, '#tx-ps-prev').addEventListener('click', function () { if (st.pageNo > 1) { st.pageNo--; st.sel = -1; renderStage(); updateBtns(); } });
+      qs(area, '#tx-ps-next').addEventListener('click', function () { if (st.pageNo < st.total) { st.pageNo++; st.sel = -1; renderStage(); updateBtns(); } });
       var myPage = st.pageNo;
       var cssW = Math.max(240, Math.min(680, (area.clientWidth || 660) - 2));
       var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -747,20 +818,47 @@
       st.doc.getPage(myPage).then(function (page) {
         if (st.pageNo !== myPage) return;
         var vp1 = page.getViewport({ scale: 1 });
+        st.pageWpt = vp1.width; st.pageHpt = vp1.height;
         var cssH = Math.round(cssW * vp1.height / vp1.width);
         var vp = page.getViewport({ scale: (cssW * dpr) / vp1.width });
         canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
         canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
         stage.style.width = cssW + 'px'; stage.style.height = cssH + 'px';
         return page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-      }).then(function () { drawOverlays(); });
-      stage.addEventListener('click', function (e) {
-        if (!st.img) { toast('먼저 찍을 도장·서명을 고르세요.', 'warn'); return; }
+      }).then(function () { drawOverlays(); updateSelUI(); });
+
+      var drag = null;
+      stage.addEventListener('pointerdown', function (e) {
+        if (e.button != null && e.button !== 0) return;
         var r = stage.getBoundingClientRect();
-        var nx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), ny = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-        st.placed.push({ page: st.pageNo, nx: nx, ny: ny, pct: st.sizePct, imgId: st.imgId, img: st.img, imgW: st.imgW, imgH: st.imgH });
-        drawOverlays(); updateBtns();
+        var over = e.target && e.target.closest ? e.target.closest('.tx-placed') : null;
+        if (over && stage.contains(over)) {
+          e.preventDefault();
+          var idx = +over.getAttribute('data-idx');
+          if (!st.placed[idx]) return;
+          select(idx);
+          drag = { idx: idx, sx: e.clientX, sy: e.clientY, nx: st.placed[idx].nx, ny: st.placed[idx].ny, r: r };
+          try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+          return;
+        }
+        if (!st.img) { toast('먼저 찍을 도장·서명을 고르세요.', 'warn'); return; }
+        e.preventDefault();
+        placeAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
       });
+      stage.addEventListener('pointermove', function (e) {
+        if (!drag) return;
+        var p = st.placed[drag.idx]; if (!p) return;
+        e.preventDefault();
+        var nx = drag.nx + (e.clientX - drag.sx) / drag.r.width, ny = drag.ny + (e.clientY - drag.sy) / drag.r.height;
+        var c = clampCenter(nx, ny, p);
+        p.nx = c.nx; p.ny = c.ny;
+        var el = qs(stage, '.tx-placed[data-idx="' + drag.idx + '"]');
+        if (el) { el.style.left = (p.nx * 100) + '%'; el.style.top = (p.ny * 100) + '%'; }
+        updateSelUI();
+      });
+      function endDrag(e) { if (!drag) return; drag = null; try { stage.releasePointerCapture(e.pointerId); } catch (err) {} }
+      stage.addEventListener('pointerup', endDrag);
+      stage.addEventListener('pointercancel', endDrag);
     }
     if (st.doc) { renderStage(); updateBtns(); }
   }

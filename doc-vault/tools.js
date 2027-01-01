@@ -153,6 +153,11 @@
   };
   var NS_COLORS = { '#C81E1E': '주홍 인주', '#991B1B': '진빨강', '#1D4ED8': '파랑' };
   T.nameStampShapes = NS_SHAPES; T.nameStampColors = NS_COLORS; T.nameStampMaxLen = NS_MAXLEN;
+  function nsMmDims(shape, mm) {
+    var sh = NS_SHAPES[shape] || NS_SHAPES.circle;
+    var w = Math.round(mm * 10) / 10, h = Math.round(mm * sh.h / sh.w * 10) / 10;
+    return '가로 ' + w + 'mm × 세로 ' + h + 'mm';
+  }
   function nsTrimText(s) { return trim(s).replace(/\s+/g, ' ').slice(0, NS_MAXLEN); }
   function nsHash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function nsRand(seed) {
@@ -373,7 +378,7 @@
               '<label class="tx-field">모양<select id="tx-nst-shape" class="select"><option value="circle">원형 인감</option><option value="ellipse">타원형 막도장</option><option value="rect">사각형 직인</option></select></label>' +
               '<label class="tx-field">색상<select id="tx-nst-color" class="select"><option value="#C81E1E">주홍 인주</option><option value="#991B1B">진빨강</option><option value="#1D4ED8">파랑</option></select></label>' +
             '</div>' +
-            '<label class="tx-field"><span>찍을 때 크기 — <b id="tx-nst-sizev">22</b> mm</span><input type="range" id="tx-nst-size" min="12" max="45" value="22"></label>' +
+            '<label class="tx-field"><span>찍을 때 크기(가로) — <b id="tx-nst-sizev">16</b> mm <span class="tx-sub" id="tx-nst-sizeh">가로 16mm × 세로 16mm</span></span><input type="range" id="tx-nst-size" min="8" max="60" value="16"></label>' +
             '<div class="tx-row top">' +
               '<label class="tx-inline"><input type="checkbox" id="tx-nst-in" checked> 끝에 인(印) 붙이기</label>' +
               '<label class="tx-inline"><input type="checkbox" id="tx-nst-vintage" checked> 빈티지 인주 질감</label>' +
@@ -436,7 +441,7 @@
     var dl = qs(body, '#tx-nst-dl'), sv = qs(body, '#tx-nst-save');
     if (!txt || !cv) return;
     function opts() {
-      return { text: txt.value, shape: shape.value, color: color.value, autoIn: autoIn.checked, vintage: vintage.checked, mm: +size.value || 22 };
+      return { text: txt.value, shape: shape.value, color: color.value, autoIn: autoIn.checked, vintage: vintage.checked, mm: +size.value || 16 };
     }
     function draw() {
       var o = opts();
@@ -446,8 +451,9 @@
       cv.style.width = nsPreviewWidth(o.shape, o.mm, 5.2, 250, 270) + 'px';
       dl.disabled = !has; sv.disabled = !has;
       board.classList.toggle('empty', !has);
+      var sizeH = qs(body, '#tx-nst-sizeh'); if (sizeH) sizeH.textContent = nsMmDims(o.shape, o.mm);
       meta.textContent = has
-        ? nsLabel(o) + ' · ' + NS_SHAPES[o.shape].label + ' · ' + NS_COLORS[o.color] + ' · 찍을 때 ' + o.mm + 'mm'
+        ? nsLabel(o) + ' · ' + NS_SHAPES[o.shape].label + ' · ' + NS_COLORS[o.color] + ' · 찍을 때 ' + nsMmDims(o.shape, o.mm)
         : '이름을 입력하면 도장이 만들어집니다.';
     }
     txt.addEventListener('input', draw);
@@ -651,7 +657,7 @@
           : '<p class="modal-note">저장해 둔 도장·서명이 없습니다. 위에서 이름을 넣어 첫 도장을 만들어 보세요.</p>') +
       '</div>' +
       '<div class="form-grid" style="margin-top:4px">' +
-        '<div class="field"><label for="tx-sd-size">크기 (가로 mm)</label><input id="tx-sd-size" name="stSize" class="input" type="number" min="8" max="60" step="1" value="22"></div>' +
+        '<div class="field"><label for="tx-sd-size">크기 (가로 mm)</label><input id="tx-sd-size" name="stSize" class="input" type="number" min="8" max="60" step="1" value="16"></div>' +
         '<div class="field"><label for="tx-sd-where">찍는 방법</label><select id="tx-sd-where" name="stWhere" class="select"><option value="find">문서 안의 (인) 글자 자리에 넣기</option><option value="end">문서 맨 아래(서명란 끝)에 붙이기</option></select></div>' +
       '</div>' +
       '<input type="hidden" name="stSrc" id="tx-sd-src" value="' + mode + '">' +
@@ -684,7 +690,7 @@
           T.nameStamp.render(prev, o);
           var has = !!nsTrimText(o.text);
           prev.style.display = has ? 'block' : 'none';
-          var mm = Math.max(8, Math.min(60, +sizeEl.value || 22));
+          var mm = Math.max(8, Math.min(60, +sizeEl.value || 16));
           prev.style.width = nsPreviewWidth(shapeEl.value, mm, 4.6, 190, 210) + 'px';
           board.classList.toggle('empty', !has);
         }
@@ -714,7 +720,7 @@
             cur = b.getAttribute('data-sd-id');
             var it = stamps.filter(function (x) { return x.id === cur; })[0];
             savedName = it ? it.name : '';
-            if (it && it.mm) sizeEl.value = Math.max(8, Math.min(60, +it.mm || 22));
+            if (it && it.mm) sizeEl.value = Math.max(8, Math.min(60, +it.mm || 16));
             setMode('saved'); drawPrev();
           });
         });
@@ -732,7 +738,7 @@
     }).then(function (res) {
       if (!res || res.action !== 'ok') return;
       var d = res.data || {};
-      var sizeMm = Math.max(8, Math.min(60, +d.stSize || 22));
+      var sizeMm = Math.max(8, Math.min(60, +d.stSize || 16));
       var whereVal = d.stWhere === 'end' ? 'end' : 'find';
       var allOn = !!d.stAll;
       var pos = d.stPos || 'tr';
