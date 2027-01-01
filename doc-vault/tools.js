@@ -148,7 +148,7 @@
   var NS_FONT = '"Noto Serif CJK KR","Noto Serif KR","Nanum Myeongjo",Batang,"바탕",serif';
   var NS_SHAPES = {
     circle: { w: 480, h: 480, label: '원형 인감' },
-    ellipse: { w: 480, h: 320, label: '타원형 막도장' },
+    ellipse: { w: 320, h: 480, label: '타원형 막도장' },
     rect: { w: 480, h: 360, label: '사각형 직인' }
   };
   var NS_COLORS = { '#C81E1E': '주홍 인주', '#991B1B': '진빨강', '#1D4ED8': '파랑' };
@@ -188,6 +188,37 @@
     }
     return size;
   }
+  /* 타원형 막도장: 세로로 길쭉한 타원(rx < ry) 안에 글자를 세로쓰기(위→아래, 여러 열이면 오른쪽→왼쪽)로 채운다 */
+  var NS_ELL_RX = 144, NS_ELL_RY = 224;      /* 바깥 테두리 타원 반지름 */
+  var NS_ELL_IRX = 130, NS_ELL_IRY = 208;    /* 안쪽 가는 테두리 타원 반지름 */
+  var NS_ELL_PAD = 7;                        /* 글자가 안쪽 테두리에 닿지 않게 남기는 여백 */
+  function nsEllipseFit(ctx, chars) {
+    /* 4글자까지는 한 줄로 세로쓰기(예: 권 / 혁 / 철 / 印). 5글자부터는 열을 나눠 글자가 더 크게 들어가게 한다. */
+    var best = null, maxCols = chars.length <= 4 ? 1 : Math.min(chars.length, 5);
+    var limX = NS_ELL_IRX - NS_ELL_PAD, limY = NS_ELL_IRY - NS_ELL_PAD;
+    for (var cols = 1; cols <= maxCols; cols++) {
+      var rowsArr = [], base = Math.floor(chars.length / cols), rem = chars.length % cols;
+      for (var c0 = 0; c0 < cols; c0++) rowsArr.push(base + (c0 < rem ? 1 : 0));
+      for (var size = 140; size >= 12; size -= 2) {
+        var lineH = size * 1.08, colGap = size * 1.12;
+        ctx.font = '700 ' + size + 'px ' + NS_FONT;
+        var boxes = [], k = 0, ok = true;
+        for (var c = 0; c < cols && ok; c++) {
+          var xc = ((cols - 1) / 2 - c) * colGap, rows = rowsArr[c];
+          for (var r = 0; r < rows; r++) {
+            var ch = chars[k++];
+            var w = Math.min(size, ctx.measureText(ch).width);
+            var yc = (r - (rows - 1) / 2) * lineH;
+            var ex = Math.abs(xc) + w / 2, ey = Math.abs(yc) + size * 0.5;
+            if ((ex * ex) / (limX * limX) + (ey * ey) / (limY * limY) > 1) { ok = false; break; }
+            boxes.push({ ch: ch, x: xc, y: yc });
+          }
+        }
+        if (ok) { if (!best || size > best.size) best = { size: size, boxes: boxes, cols: cols }; break; }
+      }
+    }
+    return best;
+  }
   function nsRoundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -203,7 +234,7 @@
     ctx.save(); ctx.filter = 'blur(1.6px)'; ctx.globalAlpha = 0.28; ctx.drawImage(tmp, 0, 0); ctx.restore();
     ctx.drawImage(tmp, 0, 0);
     var rnd = nsRand(nsHash(seedText));
-    var sc = cv.width / 480, area = cv.width * cv.height;
+    var sc = Math.max(cv.width, cv.height) / 480, area = cv.width * cv.height;
     ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
     var n = Math.round(area / 1400);
     for (var i = 0; i < n; i++) {
@@ -236,9 +267,17 @@
       ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(cx, cy, 205, 0, Math.PI * 2); ctx.stroke();
       lines = nsLines(text, 4); maxW = 338; maxH = 330; maxFont = 132;
     } else if (shape === 'ellipse') {
-      ctx.lineWidth = 16; ctx.beginPath(); ctx.ellipse(cx, cy, 222, 142, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.lineWidth = 3.5; ctx.beginPath(); ctx.ellipse(cx, cy, 204, 126, 0, 0, Math.PI * 2); ctx.stroke();
-      lines = nsLines(text, 6); maxW = 340; maxH = 186; maxFont = 108;
+      /* 세로로 길쭉한 타원 + 세로쓰기 */
+      ctx.lineWidth = 14; ctx.beginPath(); ctx.ellipse(cx, cy, NS_ELL_RX, NS_ELL_RY, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 3.5; ctx.beginPath(); ctx.ellipse(cx, cy, NS_ELL_IRX, NS_ELL_IRY, 0, 0, Math.PI * 2); ctx.stroke();
+      var lay = nsEllipseFit(ctx, text.split(''));
+      if (lay) {
+        ctx.font = '700 ' + lay.size + 'px ' + NS_FONT;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color;
+        for (var bi = 0; bi < lay.boxes.length; bi++) ctx.fillText(lay.boxes[bi].ch, cx + lay.boxes[bi].x, cy + lay.boxes[bi].y + lay.size * 0.02);
+      }
+      if (opts.vintage !== false) nsVintage(cv, text + '|' + shape + '|' + color);
+      return cv;
     } else {
       ctx.lineWidth = 16; nsRoundRect(ctx, 14, 14, dim.w - 28, dim.h - 28, 12); ctx.stroke();
       ctx.lineWidth = 3.5; nsRoundRect(ctx, 38, 38, dim.w - 76, dim.h - 76, 6); ctx.stroke();
@@ -252,6 +291,13 @@
     for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], cx, startY + i * lineH);
     if (opts.vintage !== false) nsVintage(cv, text + '|' + shape + '|' + color);
     return cv;
+  }
+  /* 미리보기 캔버스를 보여 줄 가로 폭(px). 세로로 긴 모양은 높이 상한(maxH)에 맞춰 폭을 줄여 비율을 지킨다. */
+  function nsPreviewWidth(shape, mm, scale, maxW, maxH) {
+    var w = Math.max(96, Math.min(maxW, mm * scale));
+    var sh = NS_SHAPES[shape];
+    if (sh && sh.h > sh.w) w = Math.min(w, maxH * sh.w / sh.h);
+    return Math.round(w);
   }
   T.nameStamp = {
     make: function (opts) { var cv = document.createElement('canvas'); return nsDraw(cv, opts); },
@@ -397,7 +443,7 @@
       T.nameStamp.render(cv, o);
       var has = !!nsTrimText(o.text);
       cv.style.display = has ? 'block' : 'none';
-      cv.style.width = Math.round(Math.max(96, Math.min(250, o.mm * 5.2))) + 'px';
+      cv.style.width = nsPreviewWidth(o.shape, o.mm, 5.2, 250, 270) + 'px';
       dl.disabled = !has; sv.disabled = !has;
       board.classList.toggle('empty', !has);
       meta.textContent = has
@@ -639,7 +685,7 @@
           var has = !!nsTrimText(o.text);
           prev.style.display = has ? 'block' : 'none';
           var mm = Math.max(8, Math.min(60, +sizeEl.value || 22));
-          prev.style.width = Math.round(Math.max(96, Math.min(190, mm * 4.6))) + 'px';
+          prev.style.width = nsPreviewWidth(shapeEl.value, mm, 4.6, 190, 210) + 'px';
           board.classList.toggle('empty', !has);
         }
         function refresh() {
