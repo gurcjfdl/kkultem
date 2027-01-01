@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="googlebot" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>행복행정사 문서고</title>
+  <meta name="description" content="행복행정사 문서고: 행정사 실무 양식 20종을 A4 지면에 바로 쓰고 PDF·Word·Markdown으로 내보내는 개인용 문서 작업실.">
+  <meta name="theme-color" content="#1F3A4D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231F3A4D'/%3E%3Cpath d='M20 14h17l8 8v28H20z' fill='none' stroke='%23fff' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M37 14v8h8' fill='none' stroke='%23fff' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <aside class="sidebar" id="sidebar" aria-label="양식과 사건 폴더">
+      <div class="side-head">
+        <button class="brand" data-action="nav-home" aria-label="행복행정사 문서고 처음으로">
+          <span class="brand-mark" aria-hidden="true">文</span>
+          <span>
+            <span class="brand-name">행복행정사 문서고</span>
+            <span class="brand-sub">혼자 쓰는 문서 작업실</span>
+          </span>
+        </button>
+      </div>
+      <div class="side-search">
+        <div class="side-search-inner">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/></svg>
+          <input id="search-input" type="search" placeholder="양식·내 문서 검색" aria-label="양식과 내 문서 검색" autocomplete="off" spellcheck="false">
+          <button class="clear-search" id="clear-search" data-action="clear-search" aria-label="검색어 지우기" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="side-scroll" id="side-dynamic"></div>
+      <div class="side-foot">
+        <button class="btn" data-action="open-backup">백업 · 복원 (JSON)</button>
+        <button class="btn" data-action="open-settings">기본 사무소 정보 설정</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+      <main class="content" id="content" tabindex="-1"></main>
+    </div>
+
+    <aside class="inspector" id="inspector" aria-label="문서 정보" hidden></aside>
+    <div class="scrim" data-action="close-drawers" aria-hidden="true"></div>
+  </div>
+
+  <div id="sel-toolbar" class="sel-toolbar" role="toolbar" aria-label="서식 도구"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+  <div id="print-root" aria-hidden="true"></div>
+  <div id="measure-host" aria-hidden="true"></div>
+
+  <noscript>
+    <p style="padding:24px;font-family:sans-serif">행복행정사 문서고는 자바스크립트가 켜져 있어야 동작합니다.</p>
+  </noscript>
+
+  <script src="templates.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
